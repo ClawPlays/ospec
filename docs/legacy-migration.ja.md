@@ -2,7 +2,7 @@
 
 [English](legacy-migration.md) | [中文](legacy-migration.zh-CN.md) | **日本語** | [العربية](legacy-migration.ar.md)
 
-既存のコードベースや旧 OSpec 1.x / 2.x（フラットな `tasks.md`）で運用中のプロジェクトを、既存ファイルや検証エビデンスを一切壊さずに Ospec 3.0 ワークベンチへ移行する手順です。
+既存のコードベース（知識ベースなしの既存リポジトリを含む）や他ワークフロー（Claude Code / Codex / Cursor / OpenSpec / Spec-Kit / ADR / 旧 OSpec 1.x・2.x・3.x）で運用中のプロジェクトを、既存ファイルや検証エビデンスを一切壊さずに **Ospec 4.0** ワークベンチへ移行する手順です（`ospec kb init` で1秒スキャン初期化、`ospec kb migrate --apply` で無損失移行、またはデスクトップ左サイドバーへのフォルダドラッグ＆ドロップに対応）。
 
 ---
 

@@ -1,9 +1,10 @@
 name: ospec-workbench
-title: Ospec
-description: Connect any AI client to Ospec for zero-config local CLI execution, Stage & L1->L2->L3 DAG task decomposition, Wave concurrency planning, live repo file/CSV artifact previews, manual gates, and hybrid knowledge retrieval.
+title: Ospec 4.0
+version: "4.0.0"
+description: Connect any AI client to Ospec 4.0 for zero-config local CLI execution, Stage & L1->L2->L3 DAG task wave decomposition, Wave Auto-Pilot, collision radar, independent Layer-0 evaluation, manual gates, request_secret single-use credential popup, and 4-layer living knowledge retrieval.
 author: Ospec Team
 license: MIT
 interface:
-  display_name: "Ospec"
-  short_description: "Ospec L1-L3 WBS decomposition & collaboration"
-  default_prompt: "Use $ospec-workbench to check ospec workbench status, connect to local Ospec (http://localhost:3456) if unbound, decompose features into Stages and L1->L2->L3 DAG tasks with explicit acceptance criteria and fileRefs, and execute tasks via atomic claim/submit."
+  display_name: "Ospec 4.0"
+  short_description: "Ospec 4.0 L1-L3 DAG wave orchestration, 4-layer living KB & zero-key CLI collaboration"
+  default_prompt: "Use $ospec-workbench to check ospec workbench status, connect to local Ospec 4.0 (http://127.0.0.1:3456) if unbound, decompose features into Stages and L1->L2->L3 DAG waves with explicit acceptance criteria and fileRefs, and execute tasks via atomic claim, isolated Worktree verification, Layer-0 evaluation, and archive."

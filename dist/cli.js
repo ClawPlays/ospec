@@ -9,6 +9,7 @@ const { ServerCommand } = require("./commands/ServerCommand");
 const { McpCommand } = require("./commands/McpCommand");
 const { BridgeCommand, autoWakePersonalBridgeIfConfigured } = require("./commands/BridgeCommand");
 const { KbCommand } = require("./commands/KbCommand");
+const { DesktopCommand } = require("./commands/DesktopCommand");
 const subcommandHelp_1 = require("./utils/subcommandHelp");
 const outputBudget_1 = require("./utils/outputBudget");
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -16,7 +17,7 @@ exports.CLI_VERSION = void 0;
 exports.main = main;
 exports.dispatch = dispatch;
 const pkg = require(path.resolve(__dirname, "..", "package.json"));
-const CLI_VERSION = String(pkg.version || "3.0.0");
+const CLI_VERSION = String(pkg.version || "4.0.0");
 exports.CLI_VERSION = CLI_VERSION;
 function showHelp() {
     console.log((0, subcommandHelp_1.getGlobalHelpText)(CLI_VERSION));
@@ -264,6 +265,11 @@ async function dispatch(args) {
         case "server": {
             const serverCmd = new ServerCommand();
             await serverCmd.execute(commandArgs[0] || "status", ...commandArgs.slice(1));
+            break;
+        }
+        case "desktop": {
+            const desktopCmd = new DesktopCommand();
+            await desktopCmd.execute(commandArgs[0] || "start", ...commandArgs.slice(1));
             break;
         }
         case "mcp": {

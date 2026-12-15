@@ -2,7 +2,7 @@
 
 [English](deployment.md) | [中文](deployment.zh-CN.md) | **日本語** | [العربية](deployment.ar.md)
 
-Ospec 3.0 Web ワークベンチ（`dist/workbench-app/`）は依存ゼロの単一バンドル（`server.mjs` + `public/`）として提供されており、**サーバー側に GPU や LLM API キーは一切不要**です。各メンバーは自分の PC を `ospec connect` でペアリングし、ログインしたメンバー自身の開発機上のローカル AI CLI が呼び出されます。
+Ospec 4.0 Web ワークベンチ（`dist/workbench-app/`）は依存ゼロの単一バンドル（`server.mjs` + `public/`）として提供されており、**サーバー側に GPU や LLM API キーは一切不要**です。各メンバーは自分の PC を `ospec desktop --cloud` または `ospec connect` でペアリングし、ログインしたメンバー自身の開発機上のローカル AI CLI が呼び出されます（外出先からは6桁ワンタイム PIN で Apple iOS / Android モバイルアプリからも接続可能）。
 
 ---
 
@@ -10,7 +10,7 @@ Ospec 3.0 Web ワークベンチ（`dist/workbench-app/`）は依存ゼロの単
 
 ```bash
 # 方法 A: npm グローバルインストール（コンパイル不要・2行で常駐起動）
-npm install -g @clawplays/ospec-cli@3.0.0
+npm install -g @clawplays/ospec-cli
 ospec server start --port 3456 --db /var/lib/ospec/workbench.db
 
 # 方法 B: Docker Compose
@@ -26,10 +26,11 @@ Nginx リバースプロキシを使用する場合は、`/api/events`（SSE）�
 各メンバーは自分の PC（Windows / macOS / Linux）で以下を実行します：
 
 ```bash
-npm install -g @clawplays/ospec-cli@3.0.0
+npm install -g @clawplays/ospec-cli
 ospec skill install --all
 
-# アカウント認証 + バックグラウンド個人ワークステーションブリッジの自動常駐起動
+# デスクトップクライアントから直接接続、または CLI でアカウント認証 + バックグラウンド個人ブリッジ常駐起動
+ospec desktop --cloud https://ospec.your-team.com
 ospec connect https://ospec.your-team.com --member <username> --password "<password>" --name "<project>" --industry saas
 ```
 

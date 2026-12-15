@@ -1,0 +1,27 @@
+{
+  "name": "@clawplays/ospec-mobile",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Ospec 4.0 Native Mobile App (Apple iOS / iPadOS & Android) — Remotely orchestrate AI CLI waves, approve manual gates, inspect Git diffs, and preview live builds",
+  "scripts": {
+    "build:web": "npm --prefix ../workbench run build",
+    "sync": "npx cap sync && node scripts/patch-native.mjs",
+    "ios:init": "npx cap add ios && node scripts/patch-native.mjs",
+    "ios:open": "npx cap open ios",
+    "android:init": "npx cap add android && node scripts/patch-native.mjs",
+    "android:open": "npx cap open android",
+    "patch:native": "node scripts/patch-native.mjs"
+  },
+  "dependencies": {
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/haptics": "^6.0.2",
+    "@capacitor/preferences": "^6.0.3",
+    "@capacitor/status-bar": "^6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/ios": "^6.2.0"
+  }
+}

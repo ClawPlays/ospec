@@ -2,8 +2,8 @@
 
 Ospec 采用 **「轻量控制面上云/入内网 + AI 算力留在本机 CLI」** 的混合协同架构：
 
-- **服务器端（Ospec Web 工作台）**：托管多项目进度、五阶段工程模板、`L1 → L2 → L3` 任务树与并发波次、手动门禁审批、团队知识库、人员账号与四级 RBAC 权限。**服务器无需 GPU，也无需配置任何大模型 API Key**，单台 1C2G 轻量云主机或内网服务器即可流畅承载百人团队。
-- **成员开发机端（`ospec` CLI + 全局 Skill）**：每位成员在各自 macOS / Windows / Linux 电脑安装 `@clawplays/ospec-cli` 与 `ospec-workbench` 技能，直接调用成员电脑本地已登录的 **Claude Code / OpenAI Codex / Gemini CLI / Antigravity / Cursor / T3 Code** 拆单、抢单、在隔离 Git Worktree 编码测试并把验证证据回写至服务器。
+- **服务器端（Ospec 4.0 Web 工作台 / 中转控制面）**：托管多项目进度、五阶段工程模板、`L1 → L2 → L3` 任务树与并发波次、多对话并行（2~6 窗同屏）、手动门禁审批、团队四层活知识库、人员账号与四级 RBAC 权限，以及移动端手机 App 安全配对。**服务器无需 GPU，也无需配置任何大模型 API Key**，单台 1C2G 轻量云主机或内网服务器即可流畅承载百人团队。
+- **成员开发机与移动端（`ospec desktop` 原生客户端 / `ospec` CLI + 全局 Skill / iOS & Android 手机 App）**：每位成员在各自 macOS / Windows / Linux 电脑直接运行 `ospec desktop` 原生桌面客户端（或安装 `@clawplays/ospec-cli` 与 `ospec-workbench` 技能），直接调用成员电脑本地已登录的 **Claude Code / OpenAI Codex / Gemini CLI / Antigravity / Cursor / T3 Code** 拆单、抢单、在隔离 Git Worktree 编码测试并把验证证据回写至服务器；外出时可通过 **Apple iOS / Android 手机 App（或响应式 PWA）** 凭 6 位一次性安全配对码远程审批门禁、审查彩色 Diff 与下发编码指令。
 
 ```text
                 ┌──────────────────────────────────────────────────────┐
@@ -195,9 +195,13 @@ ospec skill status --all
 
 > 若只需为单个客户端安装，也可执行 `ospec skill install-claude`、`ospec skill install-codex`、`ospec skill install-agy` 或 `ospec skill install-cursor`。
 
-### 第 3 步：一行命令实名配对远端服务器并关联本地代码仓
+### 第 3 步：一键直连远端服务器（桌面客户端或命令行实名配对）
 
-进入本地业务 Git 仓库目录（或先用 `--host-only` 仅绑定开发机），执行配对命令：
+- **使用桌面客户端直连团队云端服**：
+  ```bash
+  ospec desktop --cloud https://ospec.your-company.com
+  ```
+- **或进入本地业务 Git 仓库目录（或先用 `--host-only` 仅绑定开发机）执行配对命令**：
 
 ```bash
 # 方式 A：尚未进入项目目录时，仅把当前开发机绑定到你的云端账号并启动后台常驻桥接：
@@ -248,5 +252,7 @@ ospec bridge status
    ```
 4. **行级 Diff 规则自进化、门禁审批与备份容灾**：
    - 维护者在网页端查看彩色 Git Diff，行级打回批注可一键升格为 `.ospec/rules.md` 永久防呆规则；通过后一键合入主分支并解锁手动门禁；支持飞书 / 钉钉 / 企业微信 / Slack Webhook 推送及工作区全量 JSON 快照导出。
-5. **跨操作系统（Windows + macOS + Linux / WSL2）混合团队无冲突协同**：
+5. **Apple iOS / Android 移动端安全配对（6 位一次性 PIN + 扫码免输密码）**：
+   - 在桌面客户端或 Web 工作台进入 **「设置 → 环境与中转服」** 点击生成 **6 位一次性配对 PIN 与二维码**（10 分钟过期、配对即销毁）；用 iPhone / iPad / Android 手机打开 **Ospec Mobile** 扫码或输入 PIN 即可在手机端随时随地进行多对话监控、手动门禁拍板、行级 Diff 审查与单次内存级安全凭据输入。
+6. **跨操作系统（Windows + macOS + Linux / WSL2）混合团队无冲突协同**：
    - 同一云端项目下，Windows 成员（如 `E:\Project\core-trade`）、macOS 成员（如 `~/code/core-trade` 或 `/Users/suwan/code/core-trade`）与 Linux 成员（如 `/home/zhouye/core-trade`）各自绑定本机路径后，服务端通过 `project_member_paths` 按登录账号独立映射并在客户端维护 `~/.ospec/project-paths.json`，网页文件预览、知识库读写、Git 克隆/拉取（自动适配 Windows 注册表、macOS `scutil --proxy` 与 Linux `http_proxy`/`gsettings` 代理）及 AI 波次派发始终精准命中当前登录成员自己的操作系统目录。

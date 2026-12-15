@@ -8,13 +8,13 @@
 
 1. **四层渐进式仓库活知识库（`L0 必读 → L1 活目录 → L2 按路径切片 → L3 沉睡归档`）**：既支持 `ospec kb init` 1 秒扫描无文档存量代码仓生成 100% 模块绑定基线，也支持 `ospec kb migrate` 从 Claude / Cursor / Copilot / OpenSpec / Spec-Kit / ADR / 2.x 无损迁入；即使增长至 500+ 文档，每次任务也仅按 `#L起-止` 行号注入约 5%~10% Token，并通过 `Docs Obligations` 强制保障代码与文档同步演进。
 2. **`Change × Goal` 双轨编排与零拷贝 Worktree 并发引擎**：日常小改动走 `Change` 极速提案闭环；跨模块里程碑走 `Goal`（Spec Markdown 一键编译阶段流水线、`L1 → L2 → L3` 任务树、拓扑并发波次与 CPM 关键路径），在零拷贝共享 `node_modules` 的隔离 `git worktree` 中并发执行。
-3. **预打包免编译可视化协同工作台（`dist/workbench-app/`）**：提供 **2D 无限画布 DAG**、高密度锁高分栏看板/阶段折叠树、远端 Git 仓库免克隆浏览、并发文件冲突雷达、彩色行级 Diff 打回升格防呆规则、异构 CLI 独立盲审（`Evaluator`）、`@-handoff` 跨端接力、4 套 `v4.0` 五阶段工程模板与四级 RBAC 团队权限。
+3. **全平台桌面客户端 + 手机 App 协同工作台（`ospec desktop` / `dist/workbench-app/` / `mobile/`）**：提供 **T3 风格单项目多独立对话框与 2~6 屏网格同屏**、跨项目对话全文检索与一键归档整理、**真矢量 2D 无限画布 DAG 波次自动续航**、插件化 Agent 引擎与上游模型自动同步、T3 四级执行沙箱与单次阅后即焚安全凭据弹窗、结构化行级 Diff 审阅导读与可视化合并冲突消解、Google Flow (Veo 3.1 / Nano Banana) 短剧短视频免密钥 MCP，以及 **Windows / macOS / Linux 桌面端 + Apple iOS / Android 手机 App（6 位单次配对码直连）**。
 
 ---
 
 ## 与主流开源方案对比
 
-| 维度 | 纯文档规范工具 | 纯看板 Worktree 工具 | **Ospec 3.0（CLI + 四层活知识库 + Web 工作台）** |
+| 维度 | 纯文档规范工具 | 纯看板 / 单会话客户端 | **Ospec 4.0（桌面端 + 手机 App + 四层活知识库 + 多对话同屏）** |
 | :--- | :--- | :--- | :--- |
 | **大项目知识库扩展性** | 全量 Markdown 易撑爆上下文 | 无结构化知识层与同步约束 | **L0~L3 四层渐进式切片检索（省 90%+ Token）+ `Docs Obligations` 强制同步** |
 | **无文档老项目 & 跨工作流迁移** | 需手工从零编写大量模板 | 无知识迁移能力 | **`ospec kb init` 1 秒扫描源码达 100% 覆盖；`ospec kb migrate` 无损迁移 10 类外部工作流** |

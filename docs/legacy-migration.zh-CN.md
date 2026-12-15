@@ -2,7 +2,7 @@
 
 [English](legacy-migration.md) | **中文**
 
-无论你是**从 0 到 1 新开项目**、接手一个**没有任何知识文档的存量老代码仓**，还是希望把 **Claude Code (`CLAUDE.md`)、Codex (`AGENTS.md`)、Cursor (`.cursor/rules/*.mdc`)、GitHub Copilot、Antigravity (`GEMINI.md`)、Windsurf/Cline、OpenSpec (`openspec/`)、Spec-Kit (`specs/`)、ADR 或旧版 OSpec 1.x/2.x** 的知识库平滑迁入 Ospec 3.0，本指南均提供经过真机实测的标准操作步骤。
+无论你是**从 0 到 1 新开项目**、接手一个**没有任何知识文档的存量老代码仓**，还是希望把 **Claude Code (`CLAUDE.md`)、Codex (`AGENTS.md`)、Cursor (`.cursor/rules/*.mdc`)、GitHub Copilot、Antigravity (`GEMINI.md`)、Windsurf/Cline、OpenSpec (`openspec/`)、Spec-Kit (`specs/`)、ADR 或旧版 OSpec 1.x/2.x/3.x** 的知识库平滑迁入 **Ospec 4.0**，本指南均提供经过真机实测的标准操作步骤。
 
 ---
 
@@ -10,12 +10,12 @@
 
 ### 第 1 步：启动本地工作台或连接团队云端工作台
 
-- **单机个人 / 一人公司（OPC）模式**：
+- **单机个人 / 一人公司（OPC）模式（推荐直接使用原生桌面客户端）**：
   ```bash
-  # 启动内置免编译工作台守护进程（默认 http://localhost:3456，需 Node.js >= 22.5）
-  ospec server start
+  # 启动原生桌面客户端（或使用 ospec server start 启动后台 Web 守护进程，默认 http://localhost:3456，需 Node.js >= 22.5）
+  ospec desktop
 
-  # 新建项目目录并一键初始化四层活知识库 + 绑定工作台
+  # 既可直接把项目文件夹拖入桌面客户端左侧栏，也可在终端一键初始化四层活知识库 + 绑定工作台
   mkdir my-new-app && cd my-new-app
   git init
   ospec init . --name "新一代业务系统" --industry saas --workbench http://localhost:3456
@@ -76,12 +76,14 @@
 
 ### 1. 两种零侵入挂接现有项目方式
 
-- **方式 A：本地电脑已有项目代码目录**
-  ```bash
-  cd /path/to/existing-project
-  # 仅生成无密钥的 .ospec/project.json（亦可写 ospec bind ...）
-  ospec connect https://ospec.your-team.com --member <账号> --password "<密码>" --name "核心订单中台" --industry erp
-  ```
+- **方式 A：本地电脑已有项目代码目录（支持桌面端 1 秒拖拽导入）**
+  - **桌面端拖拽导入**：直接将本地项目文件夹**拖拽到 Ospec 桌面客户端左侧项目栏**，即可 1 秒自动完成挂接并识别技术栈；
+  - **或命令行挂接**：
+    ```bash
+    cd /path/to/existing-project
+    # 仅生成无密钥的 .ospec/project.json（亦可写 ospec bind ...）
+    ospec connect https://ospec.your-team.com --member <账号> --password "<密码>" --name "核心订单中台" --industry erp
+    ```
 - **方式 B：只有远端 Git 仓库地址（本机尚未拉取代码）**
   - **命令行一键克隆并绑定**（自动识别本机系统/客户端代理）：
     ```bash
@@ -117,7 +119,7 @@ ospec kb init
 
 ### 1. 支持自动识别与迁移的 10 类外部工作流映射表
 
-| 原工作流 / 工具 | 自动识别的源文件 | 迁入 Ospec 3.0 目标层级与智能转换策略 |
+| 原工作流 / 工具 | 自动识别的源文件 | 迁入 Ospec 4.0 目标层级与智能转换策略 |
 | :--- | :--- | :--- |
 | **Claude Code** | `CLAUDE.md`、`.claude/CLAUDE.md`<br>`.claude/rules/*.md` (`paths:`) | 根文件前 45 行核心红线提炼入 **L0** `.ospec/rules.md`；超出部分自动下沉至 **L2** `.ospec/modules/claude-guide.md`（防止撑爆 L0 150 行上限）；带 `paths:` 的局部规则自动转为绑定 `affects:` 的 **L2** `.ospec/modules/claude-*.md` |
 | **Codex / 通用 Agent** | `AGENTS.md`、`AGENT.md` | 核心指令合入 **L0** `.ospec/rules.md`；长篇细则自动分流至 **L2** `.ospec/modules/agents-guide.md` |
@@ -128,7 +130,7 @@ ospec kb init
 | **OpenSpec** | `openspec/project.md`、`openspec/AGENTS.md`<br>`openspec/specs/<domain>/spec.md`<br>`openspec/changes/archive/<slug>/**` | `project.md` 转为 **L0** `.ospec/architecture.md`；`specs/<domain>/spec.md` 自动匹配仓库同名代码目录绑定 `affects:` 转为 **L2** `.ospec/modules/<domain>.md`；历史归档转入 **L3** `.ospec/records/openspec-<slug>.md`（默认沉睡 0 Token） |
 | **GitHub Spec-Kit** | `.specify/memory/constitution.md`<br>`specs/<feature>/spec.md` + `plan.md` | `constitution.md` 合入 **L0** `.ospec/rules.md`；特性 `spec.md` 与 `plan.md` 摘要合并并自动匹配代码路径转为 **L2** `.ospec/modules/spec-<feature>.md` |
 | **传统 ADR 决策库** | `docs/adr/*.md`、`doc/adr/*.md`<br>`docs/architecture/decisions/*.md` | 自动提取全部历史 ADR 摘要与来源路径，汇总生成 **L2** `.ospec/decisions.md` |
-| **OSpec 1.x / 2.x** | `.ospec/docs/project/*.md`<br>`.ospec/for-ai/*.md`、`changes/archived/**` | 将 2.x 多文件样板浓缩为精简 **L0** `.ospec/architecture.md` 与 `.ospec/rules.md`，原历史证据与 `[x]` 清单原封保留；若有未完成的 `tasks.md` `[ ]` 项可继续按需拆入 3.0 工作台 |
+| **OSpec 1.x / 2.x** | `.ospec/docs/project/*.md`<br>`.ospec/for-ai/*.md`、`changes/archived/**` | 将 2.x 多文件样板浓缩为精简 **L0** `.ospec/architecture.md` 与 `.ospec/rules.md`，原历史证据与 `[x]` 清单原封保留；若有未完成的 `tasks.md` `[ ]` 项可继续按需拆入 Ospec 4.0 工作台 |
 
 ### 2. 三步执行无损迁移（支持 CLI 与网页端一键操作）
 

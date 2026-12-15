@@ -1,19 +1,20 @@
-# دليل الاستخدام (Ospec 3.0)
+# دليل الاستخدام (Ospec 4.0)
 
 [English](usage.md) | [中文](usage.zh-CN.md) | [日本語](usage.ja.md) | **العربية**
 
 التثبيت أو الترقية إلى الإصدار الحالي:
 
 ```bash
-npm install -g @clawplays/ospec-cli@3.0.0
+npm install -g @clawplays/ospec-cli
 ```
 
 ---
 
-## 1. أوامر منصة التعاون وتنسيق الذكاء الاصطناعي المتعدد
+## 1. أوامر عميل سطح المكتب ومنصة التعاون وتنسيق الذكاء الاصطناعي المتعدد
 
 ```bash
-# إدارة خادم المنصة المحلي
+# تشغيل عميل سطح المكتب أو إدارة خادم المنصة المحلي
+ospec desktop [--cloud <url>] [--port 3456]
 ospec server start [--port 3456] [--db <path>]
 ospec server status [--json]
 ospec server stop

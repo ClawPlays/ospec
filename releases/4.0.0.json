@@ -1,0 +1,25 @@
+{
+  "title_suffix": "Ospec 4.0 Native Desktop Client, Three-Column Visual AI IDE, Zero-Command Folder Onboarding, Mid-Run Human Steering & Live AB Split Preview",
+  "summary": "Ospec 4.0.0 transforms Ospec into a full Desktop Client & Three-Column IDE-Grade Visual AI Orchestrator (`desktop/` + `ospec desktop`). Solo developers and multi-OS teams can drag-and-drop or 1-click pick any local project folder for instant 1-second 4-layer living knowledge base onboarding (or automatic non-destructive migration from 10 AI workflows), command AI in plain natural language from the persistent Right AI Command & Live Terminal Dock without memorizing CLI syntax, interrupt and steer running worktree agents mid-flight while preserving branch code snapshots, playtest Web/3D apps side-by-side in the built-in Live AB Split Preview Stage, and 1-click open any project or isolated worktree branch directly in Cursor, VS Code, Windsurf, Finder/Explorer, or Terminal.",
+  "compareUrl": "https://github.com/clawplays/ospec/compare/3.0.0...4.0.0",
+  "new": [
+    "Ospec 4.0 Native Desktop Client Shell (`desktop/` Electron cross-OS app for macOS `.dmg`, Windows `.exe`, and Linux `.AppImage`, plus `ospec desktop [start|status|config]` CLI launcher with instant zero-download frameless `--app` desktop window fallback, system tray keep-alive, login autostart, and Standalone Local ⇄ Team Cloud dual-mode supervision).",
+    "Three-Column IDE-Grade Immersive Workspace: collapsible Left Activity Rail (`58px` ⇄ `236px`) with live local AI CLI readiness lights (`Claude` · `Codex` · `Gemini`), compact stage-pill Main Stage dedicating 85%+ height to the 2D Infinite DAG Canvas & Kanban Board, and collapsible Right `AI 指挥与实时终端舱` (`AiCommandDock`).",
+    "Zero-Command Folder Drag-and-Drop & 1-Click Onboarding (`POST /api/projects/onboard-folder` + Personal Bridge `project.onboard`): drop or pick any folder to bind/create the project, detect Git remotes, non-destructively migrate external workflow docs if present, or 1-second scan & bootstrap a 100%-covered 4-Layer Living Knowledge Base.",
+    "Natural-Language Prompt-to-DAG & Quick Change Right Dock: describe requirements in plain language to 1-click trigger `⚡ 快改 Change` or `🎯 拆波次 DAG` and immediately dispatch parallel isolated Git worktrees.",
+    "Mid-Run Human Steering (`POST /api/projects/:id/runners/:runnerId/steer`): interrupt an active runner mid-stream, automatically snapshot uncommitted worktree progress onto its `ospec/...` branch, record an audit comment, and immediately resume on the exact same branch with top-priority human corrective instructions.",
+    "Built-in Live Preview & AB Dual-Branch Split Stage (`▶️ 实时预览` / `LivePreviewStage`): preview or playtest Web, SaaS, and Three.js 3D apps directly inside Ospec 4.0, switch between Single Screen and AB Side-by-Side Branch Comparison (`单屏实时试玩` ⇄ `AB 双分支同屏对比`), test desktop/tablet/mobile viewports, and 1-click squash-merge the winning branch.",
+    "Cross-OS 1-Click External IDE & Directory Launcher (`POST /api/projects/:id/open-in-editor` + Personal Bridge `ide.open`): open the project root or an isolated task `worktreePath` directly in `Cursor`, `VS Code`, `Windsurf`, OS File Manager (`Explorer` / `Finder`), or `Terminal` across Windows, macOS, and Linux."
+  ],
+  "improved": [
+    "Defaulted fresh production installations to a 100% clean zero-project SQLite database (`seedCleanWorkspaceIfEmpty`) while preserving built-in 5-stage engineering SOP templates and team RBAC.",
+    "Hardened Windows / macOS / Linux Personal Workstation Bridge permanence with Job-Object breakaway spawning (`Win32_Process.Create`) and user-level OS login autostart (`HKCU\\...\\Run`, LaunchAgent, and `systemd --user`)."
+  ],
+  "fixed": [
+    "Prevented Git worktree `'branch is already checked out'` collisions during mid-run steering or re-dispatch by cleanly snapshotting and unmounting temporary worktree junctions/symlinks before branch reuse.",
+    "Resolved sandboxed `APPDATA` PATH lookup on Windows GUI/Electron environments by always probing real `os.homedir()/AppData/Roaming/npm` alongside `process.env.APPDATA`."
+  ],
+  "docs": [
+    "Refreshed bilingual `README.md`, `docs/README.zh-CN.md`, `docs/installation*.md`, and `docs/deployment*.md` for Ospec 4.0 in clear, plain human language with fresh Three-Column IDE, Live 3D Preview, and Zero-Command Onboarding screenshots."
+  ]
+}

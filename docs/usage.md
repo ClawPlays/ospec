@@ -2,14 +2,14 @@
 
 **English** | [中文](usage.zh-CN.md)
 
-Ospec 3.0 provides a complete **Workbench & Multi-Agent Collaboration CLI (`init / connect / bind / clone / server / bridge / plan / work / kb / mcp / skill / status`)** while maintaining backward compatibility with classic single-repo commands (`change / goal / verify / finalize`). Every command below has been verified end-to-end against real projects.
+Ospec 4.0 provides a complete **Desktop Client, Web Workbench & Multi-Agent Collaboration CLI (`desktop / init / connect / bind / clone / server / bridge / plan / work / kb / mcp / skill / status`)** while maintaining backward compatibility with classic single-repo commands (`change / goal / verify / finalize`). Every command below has been verified end-to-end against real projects.
 
 ---
 
 ## 1. Initialization, Project Binding & Remote Git Cloning
 
 ```bash
-# Initialize Ospec 3.0 4-layer living KB (.ospec/project.json + L0 rules/architecture/routing + L2 module scan + L1 index):
+# Initialize Ospec 4.0 4-layer living KB (.ospec/project.json + L0 rules/architecture/routing + L2 module scan + L1 index):
 ospec init [dir] [--name "<ProjectName>"] [--industry <game|saas|erp|miniapp>] [--summary "<Goal>"] [--workbench <url>]
 
 # Legacy OSpec 2.x full protocol shell (.skillrc + changes/active + SKILL.index.json):
@@ -31,9 +31,14 @@ ospec status [dir] [--json]
 
 ---
 
-## 2. Server Daemon & Personal Workstation Bridge (`ospec server` / `ospec bridge`)
+## 2. Native Desktop Client, Server Daemon & Personal Bridge (`ospec desktop` / `ospec server` / `ospec bridge`)
 
 ```bash
+# Launch Ospec 4.0 Native Desktop Client (Windows / macOS arm64 & x64 / Linux, local or cloud relay mode):
+ospec desktop
+ospec desktop status [--json]
+ospec desktop config [--mode local|cloud] [--cloud-url https://ospec.your-team.com]
+
 # Pre-bundled Ospec Web Workbench daemon (requires Node.js >= 22.5):
 ospec server start [--port 3456] [--db <sqlite-path>]
 ospec server status [--port 3456] [--json]
@@ -122,9 +127,9 @@ ospec work handoff <taskCodeOrId> [--out .ospec/handoff.md] [--json]
 
 ---
 
-## 6. Hybrid Auto-Reconnecting MCP Proxy (`ospec mcp` · 23 Tools)
+## 6. Zero-Env Hybrid MCP Server (`ospec mcp` · Full Ospec 4.0 Tool Suite)
 
-Configure `{"command": "ospec", "args": ["mcp"]}` once in any MCP-capable harness to unlock **23 hybrid tools** (`ospec_status`, `ospec_connect`, `ospec_kb_list`, `ospec_kb_read`, `ospec_kb_write`, `ospec_kb_locate`, `ospec_usage_sync` + all 16 Workbench planning, lease, and knowledge tools).
+Configure `{"command": "ospec", "args": ["mcp"]}` once in any MCP-capable harness (auto-discovers `~/.ospec/credentials.json` with zero env vars) to unlock local passthrough tools (`ospec_status`, `ospec_connect`, `ospec_kb_list`, `ospec_kb_read`, `ospec_kb_write`, `ospec_kb_locate`, `ospec_usage_sync`) plus all **22 Ospec 4.0 Workbench tools** (including `knowledge_bootstrap`, `knowledge_migrate`, `knowledge_audit`, `workflow_quick_change`, `workflow_archive_closeout`, `task_evaluate`, and `collision_radar`).
 
 ---
 

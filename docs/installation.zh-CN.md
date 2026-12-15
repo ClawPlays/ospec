@@ -1,11 +1,11 @@
-# 安装说明
+# 安装说明（Ospec 4.0 桌面端 · 网页端 · 手机 App）
 
-安装 Ospec 时，请使用官方 CLI 包 `@clawplays/ospec-cli`（命令为 `ospec`）。安装包内已直接集成预编译好的 **Ospec Web 协同工作台**（`dist/workbench-app/`），无需下载源码或二次构建即可直接启动。
+安装 Ospec 4.0 时，请使用官方 CLI 包 `@clawplays/ospec-cli`（命令为 `ospec`）。安装包内已直接集成预编译好的 **Ospec 4.0 协同工作台与桌面壳**（`dist/workbench-app/`），无需下载源码或二次构建即可直接启动。
 
 ## 环境要求
 
 - **Ospec CLI 基础命令**：Node.js `>= 18`，npm `>= 8`
-- **Ospec Web 协同工作台（`ospec server start`）**：Node.js `>= 22.5`（使用 Node 原生 `node:sqlite`，零外部数据库与编译依赖）
+- **Ospec 4.0 桌面客户端 / Web 协同工作台（`ospec desktop` / `ospec server start`）**：Node.js `>= 22.5`（使用 Node 原生 `node:sqlite`，零外部数据库与编译依赖）
 - **全操作系统原生适配**：
   - **macOS（Apple Silicon `arm64` / Intel `x64`）**：自动识别并注入 Homebrew、MacPorts、`nvm`、`fnm`、`volta`、`asdf`、`mise`、`pnpm`、`yarn`、`bun`、`cargo` 全局二进制 `PATH`；自动识别 `scutil --proxy` 系统代理与 `/private/var` Worktree 软链；网页 2D 无限画布原生支持 MacBook 触控板双指平移、捏合缩放及 `⌘K` / `⌘+Enter` 快捷键。
   - **Linux（Ubuntu / Debian / CentOS / Alpine / Headless SSH）与 FreeBSD**：后台常驻进程采用零文件描述符继承分离（`stdio: 'ignore'` + `OSPEC_DAEMON_LOG_FILE`），SSH 远程执行 `ospec server start` 或 `ospec bridge start` 立即退出绝不挂起会话；自动探测 Linuxbrew、Snap、`nvm`、`volta`、`mise`、`pnpm` 与 `http_proxy` / GNOME 系统代理。
@@ -36,15 +36,18 @@ ospec --help
 
 ---
 
-## 2. 启动内置 Ospec Web 协同工作台
+## 2. 启动 Ospec 4.0 桌面客户端或后台 Web 工作台
 
-无需克隆源码或运行构建，安装 `@clawplays/ospec-cli` 后在任意目录即可一键后台守护启动：
+无需克隆源码或运行构建，安装 `@clawplays/ospec-cli` 后在任意目录即可一键启动：
 
 ```bash
-ospec server start          # 默认监听 http://localhost:3456，数据持久化于 ~/.ospec/data/workbench.db
+ospec desktop               # 启动 Ospec 4.0 原生桌面客户端（支持 Windows / macOS / Linux）
+ospec server start          # 或启动后台 Web/中转工作台（默认 http://127.0.0.1:3456，数据持久化于 ~/.ospec/data/workbench.db）
 ospec server status         # 查看运行 PID、端口、数据文件与日志路径
 ospec server stop           # 停止后台服务
 ```
+
+- **Apple iOS / iPadOS 与 Android 手机 App 接入**：打开电脑端「设置 (`⌘, / Ctrl+,`) → 共享与访问」，点击 **「🔑 生成 6 位单次配对码」** 或使用手机扫码，即可免暴露永久令牌一键连接并安装为全屏灵动岛安全区手机 App（亦可在 `mobile/` 目录通过 Xcode / Android Studio 编译原生 `.ipa` 与 `.apk`）。
 
 > **零 API Key 原则**：Ospec 工作台启动时会自动探测你电脑上已安装并登录的 `claude`、`codex`、`gemini` / `agy` CLI，无需在任何环境变量或网页里填写大模型 API Key。
 

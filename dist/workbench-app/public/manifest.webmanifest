@@ -1,0 +1,43 @@
+{
+  "id": "/?source=pwa",
+  "name": "Ospec · AI 协同研发客户端",
+  "short_name": "Ospec",
+  "description": "Ospec 4.0 跨平台 AI 协同研发工作台与移动客户端（支持 iPhone / iPad / Android / macOS / Windows / Linux 随时操控开发机 AI 与拍板门禁）",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#0c0e12",
+  "theme_color": "#0c0e12",
+  "categories": ["developer tools", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "工作区项目总览",
+      "short_name": "总览",
+      "url": "/?view=overview",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

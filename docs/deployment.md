@@ -2,8 +2,8 @@
 
 Ospec uses a **Cloud/Intranet Control Plane + Local Developer CLI** hybrid architecture:
 
-- **On the Server (Ospec Web Workbench)**: Hosts multi-project dashboards, `v4.0` 5-stage SDLC templates, `L1 → L2 → L3` task trees, DAG wave scheduling, manual gate approvals, shared living knowledge, and 4-tier RBAC member authentication. **The server requires no GPU and zero LLM API keys**—a lightweight 1-vCPU / 2-GB Linux VM or container easily serves an entire engineering organization.
-- **On Each Teammate's Machine (`ospec` CLI + Global Skill)**: Every developer installs `@clawplays/ospec-cli` and the `ospec-workbench` global skill on their macOS, Windows, or Linux workstation, reusing their own authenticated local **Claude Code, OpenAI Codex, Gemini CLI, Antigravity, Cursor, or T3 Code** to plan specs, claim tasks, run tests in isolated Git Worktrees, and submit verification evidence back to the server.
+- **On the Server (Ospec 4.0 Web Workbench / Relay Control Plane)**: Hosts multi-project dashboards, `v4.0` 5-stage SDLC templates, `L1 → L2 → L3` task trees, DAG wave scheduling, multi-thread parallel dialogs (2–6 pane split screen), manual gate approvals, shared 4-layer living knowledge, 4-tier RBAC member authentication, and Apple iOS / Android mobile app pairing. **The server requires no GPU and zero LLM API keys**—a lightweight 1-vCPU / 2-GB Linux VM or container easily serves an entire engineering organization.
+- **On Each Teammate's Machine & Mobile Device (`ospec desktop` / `ospec` CLI + Global Skill / iOS & Android App)**: Every developer launches `ospec desktop` (or installs `@clawplays/ospec-cli` and the `ospec-workbench` global skill) on their macOS, Windows, or Linux workstation, reusing their own authenticated local **Claude Code, OpenAI Codex, Gemini CLI, Antigravity, Cursor, or T3 Code** to plan specs, claim tasks, run tests in isolated Git Worktrees, and submit verification evidence back to the server—and can review colored Git Diffs, approve gates, or dispatch tasks on the go from the **Apple iOS / Android Mobile App** via a 6-digit single-use pairing PIN.
 
 ---
 
@@ -139,13 +139,16 @@ npm install -g @clawplays/ospec-cli
 # 2. Install all 4 global Ospec skills across Codex, Claude Code, Antigravity/Gemini & Cursor
 ospec skill install --all
 
-# 3a. Pair your workstation to your cloud account (even outside any project folder):
+# 3a. Launch the native Desktop Client connected directly to your team server:
+ospec desktop --cloud https://ospec.your-company.com
+
+# 3b. Pair your workstation to your cloud account via CLI (even outside any project folder):
 ospec connect https://ospec.your-company.com \
   --member "alice" \
   --password "<personal-or-team-password>" \
   --host-only
 
-# 3b. Or pair + bind a local repository (or use `ospec clone <git-url>` to clone & bind in 1 step):
+# 3c. Or pair + bind a local repository (or use `ospec clone <git-url>` to clone & bind in 1 step):
 cd /path/to/your-project
 ospec connect https://ospec.your-company.com \
   --member "alice" \
@@ -166,6 +169,10 @@ ospec status
 ospec bridge status
 ospec bridge start --read-only   # Optional: restrict remote Web UI to read-only file/diff browsing
 ```
+
+### Apple iOS & Android Mobile App Pairing (6-Digit Single-Use PIN & QR)
+
+Open **Settings → Environment & Relay Server** in the Desktop Client or Web UI to generate a **6-digit single-use Pairing PIN & QR Code** (10-minute expiry, burned immediately upon use). Scan or enter the PIN in **Ospec Mobile** (Apple iOS Capacitor / Android / Responsive Mobile PWA) to monitor multi-thread sessions, approve manual gates, inspect colored Git Diffs, and fulfill ephemeral RAM-only `request_secret` prompts on the go without typing passwords on mobile.
 
 ### Mixed-OS Team Workspace Isolation (Windows + macOS + Linux / WSL2)
 

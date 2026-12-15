@@ -2,7 +2,7 @@
 
 [English](deployment.md) | [中文](deployment.zh-CN.md) | [日本語](deployment.ja.md) | **العربية**
 
-تأتي منصة Ospec 3.0 Web Workbench مجمعة مسبقاً بدون تبعيات (`dist/workbench-app/server.mjs`)، **ولا تتطلب بطاقة GPU أو أي مفاتيح API للنماذج على الخادم**.
+تأتي منصة Ospec 4.0 Web Workbench مجمعة مسبقاً بدون تبعيات (`dist/workbench-app/server.mjs`)، **ولا تتطلب بطاقة GPU أو أي مفاتيح API للنماذج على الخادم**.
 
 ---
 
@@ -10,7 +10,7 @@
 
 ```bash
 # الطريقة أ: التثبيت المباشر عبر npm
-npm install -g @clawplays/ospec-cli@3.0.0
+npm install -g @clawplays/ospec-cli
 ospec server start --port 3456 --db /var/lib/ospec/workbench.db
 
 # الطريقة ب: عبر Docker Compose
@@ -26,8 +26,9 @@ docker compose up -d --build
 على جهاز كل مطور (Windows / macOS / Linux):
 
 ```bash
-npm install -g @clawplays/ospec-cli@3.0.0
+npm install -g @clawplays/ospec-cli
 ospec skill install --all
+ospec desktop --cloud https://ospec.your-team.com
 ospec connect https://ospec.your-team.com --member <username> --password "<password>" --name "<project>" --industry saas
 ```
 

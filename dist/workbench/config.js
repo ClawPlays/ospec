@@ -181,7 +181,7 @@ function writeProjectWorkbenchConfig(projectDir, ospecConfig) {
     const resolvedDir = path.resolve(expandTildePath(projectDir || process.cwd()));
     const safeConfig = {
         ...existing,
-        ospecVersion: "3.0",
+        ospecVersion: "4.0",
         protocolVersion: ospecConfig.protocolVersion || "1.0.0",
         workbenchUrl: ospecConfig.workbenchUrl ? normalizeWorkbenchUrl(ospecConfig.workbenchUrl) : (existing.workbenchUrl || null),
         projectId: ospecConfig.projectId || existing.projectId || null,

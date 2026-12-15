@@ -2,7 +2,7 @@
 
 **English** | [中文](legacy-migration.zh-CN.md)
 
-Whether you are **starting a brand-new project from scratch**, onboarding a **brownfield codebase with zero documentation**, or migrating existing rules and specs from **Claude Code (`CLAUDE.md`), Codex (`AGENTS.md`), Cursor (`.cursor/rules/*.mdc`), GitHub Copilot, Antigravity (`GEMINI.md`), Windsurf/Cline, OpenSpec (`openspec/`), Spec-Kit (`specs/`), ADRs, or OSpec 1.x/2.x**, this guide walks through the verified end-to-end workflows in Ospec 3.0.
+Whether you are **starting a brand-new project from scratch**, onboarding a **brownfield codebase with zero documentation**, or migrating existing rules and specs from **Claude Code (`CLAUDE.md`), Codex (`AGENTS.md`), Cursor (`.cursor/rules/*.mdc`), GitHub Copilot, Antigravity (`GEMINI.md`), Windsurf/Cline, OpenSpec (`openspec/`), Spec-Kit (`specs/`), ADRs, or OSpec 1.x/2.x/3.x**, this guide walks through the verified end-to-end workflows in **Ospec 4.0**.
 
 ---
 
@@ -10,12 +10,12 @@ Whether you are **starting a brand-new project from scratch**, onboarding a **br
 
 ### Step 1: Start Local Workbench or Pair with Your Team's Cloud Workbench
 
-- **Single-Machine / Solo Studio Mode**:
+- **Single-Machine / Solo Studio Mode (Desktop Client Recommended)**:
   ```bash
-  # Launch the pre-bundled Ospec Workbench daemon (http://localhost:3456, requires Node.js >= 22.5)
-  ospec server start
+  # Launch the native Ospec 4.0 Desktop Client (or `ospec server start` for headless web daemon on http://localhost:3456, Node.js >= 22.5)
+  ospec desktop
 
-  # Create your project repo, initialize the 4-layer living KB, and bind to Workbench
+  # Drag & drop any folder onto the Desktop Left Sidebar, or initialize from the terminal:
   mkdir my-new-app && cd my-new-app
   git init
   ospec init . --name "NextGen SaaS" --industry saas --workbench http://localhost:3456
@@ -75,12 +75,14 @@ When onboarding an existing repository, **never restructure existing source fold
 
 ### 2.1 Two Zero-Intrusion Ways to Connect an Existing Repo
 
-- **Option A: Local Repository Already on Your Disk**
-  ```bash
-  cd /path/to/existing-repo
-  # Writes only secret-free .ospec/project.json (alias: ospec bind)
-  ospec connect https://ospec.your-team.com --member <username> --password "<password>" --name "Order Core" --industry erp
-  ```
+- **Option A: Local Repository Already on Your Disk (1-Second Desktop Drag-and-Drop or CLI)**
+  - **Desktop Drag-and-Drop**: Drag any existing project folder directly onto the **Ospec Desktop Left Project Sidebar** to bind and detect its tech stack in 1 second;
+  - **Or via CLI**:
+    ```bash
+    cd /path/to/existing-repo
+    # Writes only secret-free .ospec/project.json (alias: ospec bind)
+    ospec connect https://ospec.your-team.com --member <username> --password "<password>" --name "Order Core" --industry erp
+    ```
 - **Option B: Remote Git URL Only (Zero-Clone Online Browsing or 1-Click Clone)**
   - **CLI 1-Command Clone + Bind** (auto-detects local Git/system HTTP proxy):
     ```bash
@@ -114,7 +116,7 @@ Already have instructions or specs from another AI coding tool or spec framework
 
 ### 3.1 Automatic Mapping Across 10 External Workflows
 
-| Source Workflow | Detected Files | Target Ospec 3.0 Layer & Smart Conversion |
+| Source Workflow | Detected Files | Target Ospec 4.0 Layer & Smart Conversion |
 | :--- | :--- | :--- |
 | **Claude Code** | `CLAUDE.md`, `.claude/CLAUDE.md`<br>`.claude/rules/*.md` (`paths:`) | Distills top 45 lines into **L0** `.ospec/rules.md`; splits overflow details into **L2** `.ospec/modules/claude-guide.md`; converts scoped `paths:` globs into `affects:`-bound **L2** `.ospec/modules/claude-*.md` |
 | **Codex / Universal** | `AGENTS.md`, `AGENT.md` | Merges core rules into **L0** `.ospec/rules.md` (overflow split to **L2** `agents-guide.md`) |

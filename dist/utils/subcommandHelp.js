@@ -6,6 +6,7 @@ exports.getInitHelpText = getInitHelpText;
 exports.getConnectHelpText = getConnectHelpText;
 exports.getWorkbenchHelpText = getWorkbenchHelpText;
 exports.getServerHelpText = getServerHelpText;
+exports.getDesktopHelpText = getDesktopHelpText;
 exports.getKbHelpText = getKbHelpText;
 exports.getWorkHelpText = getWorkHelpText;
 exports.getPlan3HelpText = getPlan3HelpText;
@@ -29,9 +30,9 @@ function getInitHelpText() {
     return `
 Ospec Init:
   ${getInitUsageText()}
-    Initialize Ospec 3.0 4-layer living knowledge base (.ospec/project.json, L0 rules/architecture/routing,
+    Initialize Ospec 4.0 4-layer living knowledge base (.ospec/project.json, L0 rules/architecture/routing,
     auto-scanned L2 module docs, and L1 feature catalog/inverted index), sync global skills, and optionally
-    connect to an Ospec Web Workbench instance.
+    connect to an Ospec 4.0 Desktop Client or Web Workbench instance.
 `;
 }
 function getConnectHelpText() {
@@ -95,10 +96,21 @@ function getServerHelpText() {
     return `
 Ospec Server (Detached Background Daemon · requires Node.js >= 22.5.0):
   ospec server start [--port 3456] [--db <sqlite-path>] [--dir <ospec-dir>] [--json]
-                                    - start pre-bundled Ospec Workbench as an independent OS daemon
+                                    - start pre-bundled Ospec 4.0 Workbench as an independent OS daemon
   ospec server stop [--port 3456]   - stop the managed Ospec daemon
   ospec server status [--json]      - check live health, URL, DB path, and PID
   ospec server logs [--lines 40]    - print recent Ospec server logs
+`;
+}
+function getDesktopHelpText() {
+    return `
+Ospec 4.0 Native Desktop Client:
+  ospec desktop [start] [--port 3456] [--cloud <url>] [--no-open] [--json]
+                                    - launch Ospec 4.0 Desktop Client (Electron native shell or instant frameless app window)
+                                      auto-starting local Workbench daemon or permanent Personal Workstation Bridge
+  ospec desktop status [--json]     - inspect Ospec 4.0 Desktop mode, local daemon, personal bridge & shell runtime
+  ospec desktop config [--mode local|cloud] [--cloud <url>] [--port 3456] [--json]
+                                    - switch Desktop Client between Standalone Local Mode and Team Cloud Mode
 `;
 }
 function getKbHelpText() {
@@ -188,7 +200,7 @@ Skill Package Commands:
 function getStatusHelpText() {
     return `
 Status Commands:
-  ospec status [path] [--json]  - show Ospec 3.0 project binding, 4-layer KB coverage, workstation bridge & collision radar
+  ospec status [path] [--json]  - show Ospec 4.0 project binding, 4-layer KB coverage, workstation bridge & collision radar
 `;
 }
 function getHelpTopicHelpText() {
@@ -253,6 +265,7 @@ function resolveStdoutContract(args) {
     return { machineParsed, selfReducing };
 }
 exports.CLI_COMMANDS = [
+    { name: "desktop", signature: "desktop [start|status|config]", summary: "Launch Ospec 4.0 Native Desktop Client (local standalone or team cloud bridge)", help: getDesktopHelpText, machineParsedStdout: PROSE },
     { name: "init", signature: "init [dir] [--workbench <url>]", summary: "Initialize 4-layer living KB & project baseline", help: getInitHelpText, machineParsedStdout: PROSE },
     { name: "connect", signature: "connect [ospec-url]", summary: "Pair member, start personal bridge & bind/create project (alias: bind)", help: getConnectHelpText, machineParsedStdout: PROSE },
     { name: "bind", signature: "bind [ospec-url]", summary: "Alias for connect: onboard existing repository to Ospec Workbench", help: getConnectHelpText, hidden: true, machineParsedStdout: PROSE },

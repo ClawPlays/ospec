@@ -1,0 +1,24 @@
+{
+  "name": "@clawplays/ospec-desktop",
+  "version": "4.0.0",
+  "description": "Ospec 4.0 Cross-Platform Native Desktop Client (macOS Apple Silicon/Intel · Windows · Linux) — Local-First Visual AI Collaboration IDE & Team Workstation Bridge",
+  "main": "main.cjs",
+  "license": "MIT",
+  "author": "clawplays <ai@clawplays.com>",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "pack:win": "electron-builder --win --dir",
+    "pack:mac": "electron-builder --mac --dir",
+    "pack:linux": "electron-builder --linux --dir",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac --arm64 --x64",
+    "dist:mac:universal": "electron-builder --mac --universal",
+    "dist:linux": "electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  }
+}

@@ -5,20 +5,22 @@
 ## 動作要件
 
 - **CLI コア**: Node.js `>= 18.0.0`
-- **Ospec 3.0 Web ワークベンチ (`ospec server`)**: Node.js `>= 22.5.0`（組み込み `node:sqlite` を使用するためネイティブコンパイル不要）
-- 対応 OS: **macOS**（Apple Silicon / Intel）、**Windows**、**Linux**
+- **Ospec 4.0 デスクトップ & Web ワークベンチ (`ospec desktop` / `ospec server`)**: Node.js `>= 22.5.0`（組み込み `node:sqlite` を使用するためネイティブコンパイル不要）
+- 対応 OS: **macOS**（Apple Silicon / Intel）、**Windows**、**Linux**、**Apple iOS / Android モバイルアプリ**
 
 ## グローバルインストール
 
 ```bash
-npm install -g @clawplays/ospec-cli@3.0.0
+npm install -g @clawplays/ospec-cli
 ospec skill install --all
 ospec --version
 ```
 
-ローカル Web ワークベンチを起動する場合：
+ネイティブデスクトップクライアントまたはローカル Web ワークベンチを起動する場合：
 
 ```bash
+ospec desktop
+# またはバックグラウンド Web デーモン：
 ospec server start
 ospec server status
 ```

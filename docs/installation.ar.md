@@ -5,20 +5,21 @@
 ## المتطلبات
 
 - **أداة CLI الأساسية**: Node.js `>= 18.0.0`
-- **منصة الويب Ospec 3.0 (`ospec server`)**: Node.js `>= 22.5.0` (تعتمد على `node:sqlite` المدمج بدون تجميع إضافي)
-- الأنظمة المدعومة: **macOS** و **Windows** و **Linux**
+- **عميل سطح المكتب ومنصة الويب Ospec 4.0 (`ospec desktop` / `ospec server`)**: Node.js `>= 22.5.0` (تعتمد على `node:sqlite` المدمج بدون تجميع إضافي)
+- الأنظمة المدعومة: **macOS** و **Windows** و **Linux** وتطبيق **Apple iOS / Android**
 
 ## التثبيت العالمي
 
 ```bash
-npm install -g @clawplays/ospec-cli@3.0.0
+npm install -g @clawplays/ospec-cli
 ospec skill install --all
 ospec --version
 ```
 
-لتشغيل منصة الويب محلياً على `http://localhost:3456`:
+لتشغيل عميل سطح المكتب أو منصة الويب محلياً على `http://localhost:3456`:
 
 ```bash
+ospec desktop
 ospec server start
 ospec server status
 ```

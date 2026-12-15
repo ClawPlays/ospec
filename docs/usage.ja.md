@@ -1,19 +1,20 @@
-# 使い方ガイド (Ospec 3.0)
+# 使い方ガイド (Ospec 4.0)
 
 [English](usage.md) | [中文](usage.zh-CN.md) | **日本語** | [العربية](usage.ar.md)
 
 最新バージョンのインストール / アップグレード：
 
 ```bash
-npm install -g @clawplays/ospec-cli@3.0.0
+npm install -g @clawplays/ospec-cli
 ```
 
 ---
 
-## 1. Web ワークベンチ & マルチ AI オーケストレーション
+## 1. デスクトップクライアント・Web ワークベンチ & マルチ AI オーケストレーション
 
 ```bash
-# ローカルワークベンチの常駐管理
+# ネイティブデスクトップクライアント & ローカルワークベンチ管理
+ospec desktop [--cloud <url>] [--port 3456]
 ospec server start [--port 3456] [--db <path>]
 ospec server status [--json]
 ospec server stop

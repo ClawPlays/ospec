@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Apple iOS / iPadOS Info.plist permissions for LAN Workstation Discovery & Cloud Relay -->
+<plist version="1.0">
+  <dict>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+      <key>NSAllowsLocalNetworking</key>
+      <true/>
+      <key>NSAllowsArbitraryLoads</key>
+      <true/>
+    </dict>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Ospec 需要访问局域网以直连您的 Mac / Windows / Linux 开发机工作台，实时操控 AI CLI 与审查代码。</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Ospec 使用相机扫描桌面端直连二维码或拍摄设计稿附件发送给 AI。</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>Ospec 支持从相册选择参考截图与设计稿附件发送给开发机 AI。</string>
+  </dict>
+</plist>

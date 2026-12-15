@@ -259,6 +259,7 @@ function getEnrichedPath() {
     const nodeDir = path.dirname(process.execPath);
     const extraDirs = [nodeDir];
     if (process.platform === "win32") {
+        extraDirs.push(path.join(home, "AppData", "Roaming", "npm"), path.join(home, "AppData", "Local", "pnpm"), path.join(home, "AppData", "Local", "Microsoft", "WinGet", "Links"));
         if (process.env.APPDATA)
             extraDirs.push(path.join(process.env.APPDATA, "npm"));
         if (process.env.PNPM_HOME)
@@ -611,13 +612,215 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
             targetDir: t.targetDir,
             installed: fs.existsSync(path.join(t.targetDir, "SKILL.md")),
         }));
+        const ospecHome = process.env.OSPEC_HOME?.trim()
+            ? path.resolve(process.env.OSPEC_HOME.trim())
+            : path.join(os.homedir(), ".ospec");
+        const stdEfforts = ["low", "medium", "high", "xhigh", "max"];
+        // Discover member workstation's pluggable Agent Providers (OpenCode, Aider, Qwen, Kimi, Goose, Cursor Agent + custom plugins)
+        const builtinPlugins = [
+            { id: "opencode", name: "OpenCode", description: "开源多模型终端编程 Agent", accentColor: "#6366f1", iconText: "OC", binary: "opencode", baseArgs: ["run"], modelFlag: "--model", effortFlag: null, fullAccessArgs: [], readOnlyArgs: [], promptDelivery: "arg", modelsCommand: ["models"], models: [{ slug: "opencode/deepseek-v4-flash-free", displayName: "DeepSeek V4 Flash", shortLabel: "DS V4 Flash" }, { slug: "opencode/mimo-v2.5-free", displayName: "MiMo v2.5", shortLabel: "MiMo 2.5" }] },
+            { id: "aider", name: "Aider", description: "Git 结对编程 CLI Agent", accentColor: "#10b981", iconText: "Ai", binary: "aider", baseArgs: ["--yes-always", "--no-pretty", "--no-auto-commits", "--message"], modelFlag: "--model", effortFlag: "--reasoning-effort", fullAccessArgs: [], readOnlyArgs: ["--chat-mode", "ask"], promptDelivery: "arg", modelsCommand: null, models: [{ slug: "sonnet", displayName: "Aider · Sonnet", shortLabel: "Sonnet" }] },
+            { id: "qwen", name: "Qwen Code", description: "通义千问终端编程 Agent", accentColor: "#7c3aed", iconText: "Qw", binary: "qwen", baseArgs: ["-p"], modelFlag: "--model", effortFlag: null, fullAccessArgs: ["--yolo"], readOnlyArgs: [], promptDelivery: "arg", modelsCommand: null, models: [{ slug: "qwen3-coder-plus", displayName: "Qwen3 Coder Plus", shortLabel: "Qwen3 Coder" }] },
+            { id: "kimi", name: "Kimi Code CLI", description: "Kimi 终端编程 Agent", accentColor: "#0284c7", iconText: "Km", binary: "kimi", baseArgs: ["--quiet", "-p"], modelFlag: "--model", effortFlag: null, fullAccessArgs: ["--yolo"], readOnlyArgs: [], promptDelivery: "arg", modelsCommand: null, models: [{ slug: "kimi-k2-5", displayName: "Kimi K2.5", shortLabel: "Kimi K2.5" }] },
+            { id: "goose", name: "Block Goose", description: "MCP 原生工程 Agent", accentColor: "#d97706", iconText: "Gs", binary: "goose", baseArgs: ["run", "--text"], modelFlag: null, effortFlag: null, fullAccessArgs: [], readOnlyArgs: [], promptDelivery: "arg", modelsCommand: null, models: [{ slug: "default", displayName: "Goose Default", shortLabel: "Goose" }] },
+            { id: "cursor-agent", name: "Cursor Agent CLI", description: "Cursor 官方终端无头 Agent", accentColor: "#111216", iconText: "Cu", binary: "cursor-agent", baseArgs: ["-p"], modelFlag: "--model", effortFlag: null, fullAccessArgs: ["--force"], readOnlyArgs: [], promptDelivery: "arg", modelsCommand: null, models: [{ slug: "auto", displayName: "Cursor Auto", shortLabel: "Cursor Auto" }] },
+        ];
+        const storedPluginMap = new Map();
+        try {
+            const pluginsCfgPath = path.join(ospecHome, "agent-plugins.json");
+            if (fs.existsSync(pluginsCfgPath)) {
+                const parsedCfg = JSON.parse(fs.readFileSync(pluginsCfgPath, "utf8"));
+                for (const item of (parsedCfg && parsedCfg.plugins) || []) {
+                    if (item && typeof item.id === "string") {
+                        storedPluginMap.set(item.id.toLowerCase(), item);
+                    }
+                }
+            }
+        }
+        catch { /* ignore */ }
+        const agentPlugins = [];
+        for (const preset of builtinPlugins) {
+            const ov = storedPluginMap.get(preset.id);
+            storedPluginMap.delete(preset.id);
+            const bin = (ov && ov.binary) || preset.binary;
+            const resolvedPath = resolveLocalBinary(bin, enrichedPath);
+            const available = Boolean(resolvedPath);
+            const enabled = ov && ov.explicitEnabled !== undefined ? Boolean(ov.explicitEnabled) : available;
+            const plugObj = {
+                ...preset,
+                ...(ov || {}),
+                id: preset.id,
+                binary: bin,
+                builtinPreset: true,
+                enabled,
+                available,
+                resolvedPath,
+            };
+            agentPlugins.push(plugObj);
+            if (enabled) {
+                runners.push({
+                    id: plugObj.id,
+                    label: plugObj.name,
+                    available,
+                    resolvedCommand: available ? `${bin} ${(plugObj.baseArgs || []).join(" ")}`.trim() : null,
+                    binaryPath: resolvedPath,
+                    isPlugin: true,
+                    accentColor: plugObj.accentColor,
+                    iconText: plugObj.iconText,
+                    hint: available ? `你的电脑插件已就绪 (${plugObj.description})` : `未在你的电脑检测到 ${bin} CLI`,
+                });
+            }
+        }
+        for (const custom of storedPluginMap.values()) {
+            const cid = String(custom.id || "").toLowerCase();
+            if (!cid || ["claude", "codex", "agy", "ospec", "custom"].includes(cid))
+                continue;
+            const bin = String(custom.binary || cid);
+            const resolvedPath = resolveLocalBinary(bin, enrichedPath);
+            const available = Boolean(resolvedPath);
+            const enabled = custom.explicitEnabled !== false;
+            const plugObj = {
+                id: cid,
+                name: custom.name || cid,
+                description: custom.description || `自定义 CLI Agent (${bin})`,
+                accentColor: custom.accentColor || "#334155",
+                iconText: custom.iconText || String(custom.name || cid).slice(0, 2).toUpperCase(),
+                binary: bin,
+                baseArgs: Array.isArray(custom.baseArgs) ? custom.baseArgs : [],
+                modelFlag: custom.modelFlag !== undefined ? custom.modelFlag : "--model",
+                effortFlag: custom.effortFlag || null,
+                fullAccessArgs: Array.isArray(custom.fullAccessArgs) ? custom.fullAccessArgs : [],
+                readOnlyArgs: Array.isArray(custom.readOnlyArgs) ? custom.readOnlyArgs : [],
+                promptDelivery: custom.promptDelivery || "arg",
+                modelsCommand: Array.isArray(custom.modelsCommand) ? custom.modelsCommand : null,
+                models: Array.isArray(custom.models) && custom.models.length > 0
+                    ? custom.models
+                    : [{ slug: "default", displayName: "默认模型 (Default)", shortLabel: "Default" }],
+                builtinPreset: false,
+                enabled,
+                available,
+                resolvedPath,
+            };
+            agentPlugins.push(plugObj);
+            if (enabled) {
+                runners.push({
+                    id: plugObj.id,
+                    label: plugObj.name,
+                    available,
+                    resolvedCommand: available ? `${bin} ${(plugObj.baseArgs || []).join(" ")}`.trim() : null,
+                    binaryPath: resolvedPath,
+                    isPlugin: true,
+                    accentColor: plugObj.accentColor,
+                    iconText: plugObj.iconText,
+                    hint: available ? `你的电脑插件已就绪 (${plugObj.description})` : `未在你的电脑检测到 ${bin} CLI`,
+                });
+            }
+        }
+        const discoveredModels = [];
+        const seenModels = new Set();
+        const pushDiscovered = (opt) => {
+            const key = `${opt.runner}:${String(opt.slug || "").toLowerCase()}`;
+            if (!opt.slug || !/^[A-Za-z0-9._:/-]{1,96}$/.test(opt.slug) || seenModels.has(key))
+                return;
+            seenModels.add(key);
+            discoveredModels.push(opt);
+        };
+        let upstreamModelsSyncedAt = null;
+        try {
+            const upstreamCachePath = path.join(ospecHome, "upstream-models-cache.json");
+            if (fs.existsSync(upstreamCachePath)) {
+                const upParsed = JSON.parse(fs.readFileSync(upstreamCachePath, "utf8"));
+                if (upParsed && typeof upParsed.syncedAt === "string") {
+                    upstreamModelsSyncedAt = upParsed.syncedAt;
+                }
+                const byProv = (upParsed && upParsed.modelsByProvider) || {};
+                for (const list of Object.values(byProv)) {
+                    if (Array.isArray(list)) {
+                        for (const m of list)
+                            pushDiscovered(m);
+                    }
+                }
+            }
+        }
+        catch { /* ignore */ }
+        try {
+            const codexCachePath = path.join(os.homedir(), ".codex", "models_cache.json");
+            if (fs.existsSync(codexCachePath)) {
+                const parsed = JSON.parse(fs.readFileSync(codexCachePath, "utf8"));
+                for (const m of (parsed && parsed.models) || []) {
+                    const slug = String((m && m.slug) || "").trim();
+                    if (!slug)
+                        continue;
+                    const displayName = String((m && m.display_name) || slug).trim();
+                    const shortLabel = displayName.replace(/^(OpenAI|GPT)[-\s]+/i, "").replace(/-/g, " ").trim() || displayName;
+                    const efforts = ((m && m.supported_reasoning_levels) || [])
+                        .map((x) => String((x && x.effort) || "").toLowerCase())
+                        .filter((v) => ["low", "medium", "high", "xhigh", "max", "ultra"].includes(v));
+                    pushDiscovered({
+                        runner: "codex",
+                        slug,
+                        displayName,
+                        shortLabel,
+                        visibility: /auto-review/i.test(slug) ? "hide" : "list",
+                        defaultReasoning: (m && m.default_reasoning_level) || "medium",
+                        supportedReasoning: efforts.length > 0 ? efforts : stdEfforts,
+                        supportsCyberAccess: true,
+                    });
+                }
+            }
+        }
+        catch { /* ignore */ }
+        for (const p of [
+            { runner: "codex", slug: "gpt-6-luna", displayName: "GPT-6-Luna", shortLabel: "6 Luna", visibility: "list", supportsCyberAccess: true },
+            { runner: "codex", slug: "gpt-5.6-luna", displayName: "GPT-5.6-Luna", shortLabel: "5.6 Luna", visibility: "list", supportsCyberAccess: true },
+            { runner: "codex", slug: "gpt-5.6-terra", displayName: "GPT-5.6-Terra", shortLabel: "5.6 Terra", visibility: "list", supportsCyberAccess: true },
+            { runner: "codex", slug: "gpt-5.4", displayName: "GPT-5.4", shortLabel: "5.4", visibility: "list", supportsCyberAccess: true },
+            { runner: "claude", slug: "claude-opus-5-5", displayName: "Claude Opus 5.5", shortLabel: "Opus 5.5", visibility: "list" },
+            { runner: "claude", slug: "claude-fable-5-2", displayName: "Claude Fable 5.2", shortLabel: "Fable 5.2", visibility: "list" },
+            { runner: "claude", slug: "claude-sonnet-5-5", displayName: "Claude Sonnet 5.5", shortLabel: "Sonnet 5.5", visibility: "list" },
+            { runner: "claude", slug: "claude-haiku-5-5", displayName: "Claude Haiku 5.5", shortLabel: "Haiku 5.5", visibility: "list" },
+            { runner: "claude", slug: "claude-opus-4-6", displayName: "Claude Opus 4.6", shortLabel: "Opus 4.6", visibility: "list" },
+            { runner: "claude", slug: "claude-sonnet-4-6", displayName: "Claude Sonnet 4.6", shortLabel: "Sonnet 4.6", visibility: "list" },
+            { runner: "agy", slug: "gemini-4-neon", displayName: "Gemini 4 Neon", shortLabel: "4 Neon", visibility: "list" },
+            { runner: "agy", slug: "gemini-4-carbon", displayName: "Gemini 4 Carbon", shortLabel: "4 Carbon", visibility: "list" },
+            { runner: "agy", slug: "gemini-4-hydrogen", displayName: "Gemini 4 Hydrogen", shortLabel: "4 Hydrogen", visibility: "list" },
+            { runner: "agy", slug: "orchestrator-neon", displayName: "Orchestrator (Neon)", shortLabel: "Orch Neon", visibility: "list" },
+            { runner: "agy", slug: "orchestrator-carbon", displayName: "Orchestrator (Carbon)", shortLabel: "Orch Carbon", visibility: "list" },
+            { runner: "agy", slug: "orchestrator-argon", displayName: "Orchestrator (Argon)", shortLabel: "Orch Argon", visibility: "list" },
+            { runner: "agy", slug: "claude-opus-5-5", displayName: "Claude Opus 5.5", shortLabel: "Opus 5.5", visibility: "list" },
+            { runner: "agy", slug: "claude-sonnet-5-5", displayName: "Claude Sonnet 5.5", shortLabel: "Sonnet 5.5", visibility: "list" },
+            { runner: "agy", slug: "gemini-3.8-pro", displayName: "Gemini 3.8 Pro", shortLabel: "3.8 Pro", visibility: "list" },
+            { runner: "agy", slug: "gemini-3.8-flash", displayName: "Gemini 3.8 Flash", shortLabel: "3.8 Flash", visibility: "list" },
+            { runner: "agy", slug: "gemini-2.5-pro", displayName: "Gemini 2.5 Pro", shortLabel: "2.5 Pro", visibility: "list" },
+            { runner: "agy", slug: "gemini-2.5-flash", displayName: "Gemini 2.5 Flash", shortLabel: "2.5 Flash", visibility: "list" },
+        ]) {
+            pushDiscovered({ ...p, defaultReasoning: "medium", supportedReasoning: stdEfforts });
+        }
+        for (const plug of agentPlugins) {
+            if (!plug.enabled)
+                continue;
+            for (const m of plug.models || []) {
+                pushDiscovered({
+                    runner: plug.id,
+                    slug: m.slug,
+                    displayName: m.displayName || m.slug,
+                    shortLabel: m.shortLabel || m.slug,
+                    visibility: "list",
+                    defaultReasoning: "medium",
+                    supportedReasoning: stdEfforts,
+                });
+            }
+        }
         return {
             checkedAt: new Date().toISOString(),
             bridgePlatform: getPlatformDisplayName(),
+            agentPlugins,
+            upstreamModelsSyncedAt,
             runners,
             ospecCliAvailable: Boolean(ospecBin),
             ospecBinaryPath: ospecBin,
             localCredentialReady: true,
+            discoveredModels,
             installedSkills,
         };
     }
@@ -1160,7 +1363,7 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
             const ospecDir = path.join(targetDir, ".ospec");
             fs.mkdirSync(ospecDir, { recursive: true });
             fs.writeFileSync(path.join(ospecDir, "project.json"), JSON.stringify({
-                ospecVersion: "3.0",
+                ospecVersion: "4.0",
                 protocolVersion: "1.0.0",
                 workbenchUrl: params.workbenchUrl,
                 projectId: params.projectId,
@@ -1334,11 +1537,15 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
         if (runner === "custom" || params.customCommand) {
             throw new Error("安全限制：本机 Bridge 永久禁止执行远端下发的 custom 自定义 Shell 命令");
         }
-        if (!["claude", "codex", "agy"].includes(runner)) {
+        const isCoreRunner = ["claude", "codex", "agy"].includes(runner);
+        const pluginSpec = !isCoreRunner && params.pluginSpec && typeof params.pluginSpec === "object"
+            ? params.pluginSpec
+            : null;
+        if (!isCoreRunner && !pluginSpec) {
             throw new Error(`不支持的受管 AI CLI 类型: ${runner}`);
         }
         const canonicalRoot = resolveRoot(params);
-        const prompt = String(params.prompt || "");
+        let prompt = String(params.prompt || "");
         const model = params.model ? String(params.model).trim() : "";
         if (model && (!SAFE_MODEL_RE.test(model) || model.startsWith("-"))) {
             throw new Error("模型参数包含非法字符");
@@ -1368,12 +1575,41 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
             if (reuseBranch && SAFE_GIT_REF_RE.test(reuseBranch) && !reuseBranch.startsWith("-")) {
                 if (safeGitIn(canonicalRoot, ["rev-parse", "--verify", reuseBranch])) {
                     safeGitIn(canonicalRoot, ["worktree", "prune"]);
-                    const out = safeGitIn(canonicalRoot, ["worktree", "add", candidateWt, reuseBranch]);
-                    if (out !== null && fs.existsSync(candidateWt)) {
-                        workingDir = candidateWt;
-                        worktreePath = candidateWt;
+                    // Check if `reuseBranch` is already mounted at an existing worktree directory on disk
+                    const wtListPorcelain = safeGitIn(canonicalRoot, ["worktree", "list", "--porcelain"]) || "";
+                    let existingMountedWt = "";
+                    const targetRef = `refs/heads/${reuseBranch}`;
+                    for (const block of wtListPorcelain.trim().split(/\r?\n\r?\n+/)) {
+                        let bPath = "";
+                        let bRef = "";
+                        for (const line of block.split(/\r?\n/)) {
+                            if (line.startsWith("worktree "))
+                                bPath = line.slice(9).trim();
+                            else if (line.startsWith("branch "))
+                                bRef = line.slice(7).trim();
+                        }
+                        if (bRef === targetRef &&
+                            bPath &&
+                            path.resolve(bPath).toLowerCase() !== path.resolve(canonicalRoot).toLowerCase() &&
+                            fs.existsSync(bPath)) {
+                            existingMountedWt = path.resolve(bPath);
+                            break;
+                        }
+                    }
+                    if (existingMountedWt) {
+                        workingDir = existingMountedWt;
+                        worktreePath = existingMountedWt;
                         branchName = reuseBranch;
                         reused = true;
+                    }
+                    else {
+                        const out = safeGitIn(canonicalRoot, ["worktree", "add", candidateWt, reuseBranch]);
+                        if (out !== null && fs.existsSync(candidateWt)) {
+                            workingDir = candidateWt;
+                            worktreePath = candidateWt;
+                            branchName = reuseBranch;
+                            reused = true;
+                        }
                     }
                 }
             }
@@ -1399,20 +1635,112 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
                     provisionSummary = notes.join(" · ");
             }
         }
+        const rawEffort = String((params && params.reasoningEffort) || "").trim().toLowerCase();
+        const effort = ["low", "medium", "high", "xhigh", "max", "ultra"].includes(rawEffort) ? rawEffort : "";
+        const rawPerm = String((params && params.permissionMode) || "").trim().toLowerCase();
+        const permMode = ["full_access", "supervised_auto", "workspace_write", "read_only"].includes(rawPerm) ? rawPerm : "";
+        const rawCyber = String((params && params.cyberAccess) || "").trim().toLowerCase();
+        const cyberAccess = ["standard", "daybreak_blue", "daybreak_red"].includes(rawCyber) ? rawCyber : "";
+        if (permMode === "read_only") {
+            prompt = `【只读规划模式 (Read-Only Plan Mode)：严禁创建、修改或删除任何项目文件，仅进行只读分析与方案输出】\n\n${prompt}`;
+        }
+        const lastMsgPath = runner === "codex" ? path.join(os.tmpdir(), `ospec-bridge-reply-${runnerId}.md`) : null;
         let binName = "claude";
         let cliArgs = ["-p"];
+        let useStdinPrompt = true;
         if (runner === "codex") {
             binName = "codex";
-            cliArgs = ["exec", "-"];
+            cliArgs = ["exec"];
+            if (model)
+                cliArgs.push("--model", model);
+            if (effort)
+                cliArgs.push("-c", `model_reasoning_effort="${effort}"`);
+            if (cyberAccess && cyberAccess !== "standard")
+                cliArgs.push("--cyber-access-program", cyberAccess);
+            if (permMode === "read_only")
+                cliArgs.push("-s", "read-only");
+            else if (permMode === "workspace_write")
+                cliArgs.push("-s", "workspace-write");
+            else if (permMode === "supervised_auto")
+                cliArgs.push("-s", "workspace-write", "--approve-for-me");
+            else if (permMode === "full_access")
+                cliArgs.push("--dangerously-bypass-approvals-and-sandbox");
+            if (lastMsgPath)
+                cliArgs.push("-o", lastMsgPath);
+            cliArgs.push("-");
         }
         else if (runner === "agy") {
             const hasAgy = Boolean(resolveLocalBinary("agy", enrichedPath));
             const hasGemini = Boolean(resolveLocalBinary("gemini", enrichedPath));
             binName = hasAgy ? "agy" : hasGemini ? "gemini" : "agy";
             cliArgs = ["-p"];
+            if (model)
+                cliArgs.push("--model", model);
+            if (binName === "agy") {
+                if (effort)
+                    cliArgs.push("--effort", effort === "ultra" ? "max" : effort);
+                if (permMode === "full_access")
+                    cliArgs.push("--dangerously-skip-permissions");
+                else if (permMode === "supervised_auto")
+                    cliArgs.push("--mode", "auto", "--sandbox");
+                else if (permMode === "workspace_write")
+                    cliArgs.push("--mode", "accept-edits", "--sandbox");
+                else if (permMode === "read_only")
+                    cliArgs.push("--mode", "plan", "--sandbox");
+            }
+            else if (binName === "gemini") {
+                if (permMode === "full_access")
+                    cliArgs.push("-y");
+                else if (permMode === "supervised_auto" || permMode === "workspace_write")
+                    cliArgs.push("--approval-mode", "auto_edit", "--sandbox");
+                else if (permMode === "read_only")
+                    cliArgs.push("--sandbox");
+            }
         }
-        if (model) {
-            cliArgs.push("--model", model);
+        else if (runner === "claude") {
+            if (model)
+                cliArgs.push("--model", model);
+            if (effort)
+                cliArgs.push("--effort", effort === "ultra" ? "max" : effort);
+            if (permMode === "read_only")
+                cliArgs.push("--permission-mode", "plan");
+            else if (permMode === "workspace_write")
+                cliArgs.push("--permission-mode", "acceptEdits");
+            else if (permMode === "supervised_auto")
+                cliArgs.push("--permission-mode", "auto");
+            else if (permMode === "full_access")
+                cliArgs.push("--dangerously-skip-permissions");
+        }
+        else if (pluginSpec) {
+            const safeBinRe = /^[A-Za-z0-9._-]{1,64}$/;
+            const safeTokRe = /^[A-Za-z0-9._:/=,{}+@-]{1,96}$/;
+            const safeFlagRe = /^-[A-Za-z0-9-]{1,32}$/;
+            const candidateBin = String(pluginSpec.binary || "").trim();
+            if (!candidateBin || !safeBinRe.test(candidateBin)) {
+                throw new Error("非法插件 CLI 命令名");
+            }
+            binName = candidateBin;
+            const filterTokens = (arr) => Array.isArray(arr)
+                ? arr.map((x) => String(x || "").trim()).filter((x) => x && safeTokRe.test(x))
+                : [];
+            cliArgs = [...filterTokens(pluginSpec.baseArgs)];
+            if (pluginSpec.modelFlag && safeFlagRe.test(pluginSpec.modelFlag) && model && model !== "default") {
+                cliArgs.push(pluginSpec.modelFlag, model);
+            }
+            if (pluginSpec.effortFlag && safeFlagRe.test(pluginSpec.effortFlag) && effort) {
+                cliArgs.push(pluginSpec.effortFlag, effort === "ultra" ? "max" : effort);
+            }
+            if (permMode === "full_access")
+                cliArgs.push(...filterTokens(pluginSpec.fullAccessArgs));
+            else if (permMode === "read_only")
+                cliArgs.push(...filterTokens(pluginSpec.readOnlyArgs));
+            if (pluginSpec.promptDelivery === "stdin") {
+                useStdinPrompt = true;
+            }
+            else {
+                useStdinPrompt = false;
+                cliArgs.push(prompt);
+            }
         }
         const spawnSpec = buildSafeCliSpawnSpec(binName, cliArgs, enrichedPath);
         const state = {
@@ -1424,6 +1752,8 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
             worktreePath,
             branchName,
             changedFiles: [],
+            assistantReplyMd: null,
+            stdoutBuf: "",
             logs: [
                 {
                     ts: new Date().toISOString(),
@@ -1448,15 +1778,20 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
             windowsVerbatimArguments: spawnSpec.windowsVerbatimArguments,
             windowsHide: true,
             detached: process.platform !== "win32",
-            stdio: ["pipe", "pipe", "pipe"],
+            stdio: [useStdinPrompt ? "pipe" : "ignore", "pipe", "pipe"],
             env: { ...process.env, PATH: enrichedPath },
         });
         state.child = child;
-        if (child.stdin) {
+        if (useStdinPrompt && child.stdin) {
             child.stdin.on("error", () => undefined);
             child.stdin.end(prompt, "utf8");
         }
-        child.stdout?.on("data", (d) => pushLog("stdout", d.toString("utf8")));
+        child.stdout?.on("data", (d) => {
+            const s = d.toString("utf8");
+            if (state.stdoutBuf.length < 22000)
+                state.stdoutBuf += s;
+            pushLog("stdout", s);
+        });
         child.stderr?.on("data", (d) => pushLog("stderr", d.toString("utf8")));
         child.on("error", (err) => {
             pushLog("stderr", err.message);
@@ -1505,6 +1840,23 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
                     }
                 }
                 state.changedFiles = changed;
+                let md = "";
+                if (lastMsgPath && fs.existsSync(lastMsgPath)) {
+                    try {
+                        md = fs.readFileSync(lastMsgPath, "utf8").trim();
+                    }
+                    catch { /* ignore */ }
+                    try {
+                        fs.rmSync(lastMsgPath, { force: true });
+                    }
+                    catch { /* ignore */ }
+                }
+                if (!md && state.stdoutBuf) {
+                    md = String(state.stdoutBuf).replace(/\u001B\[[0-9;]*[A-Za-z]/g, "").trim();
+                }
+                if (md) {
+                    state.assistantReplyMd = md.slice(0, 18000);
+                }
             }
             catch { /* ignore */ }
         });
@@ -1530,6 +1882,7 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
             finishedAt: rec.finishedAt,
             logs: rec.logs,
             changedFiles: rec.changedFiles || [],
+            assistantReplyMd: rec.assistantReplyMd || null,
         };
     }
     function handleRunnerStop(params) {
@@ -1553,7 +1906,216 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
             rec.status = "stopped";
             rec.finishedAt = new Date().toISOString();
         }
-        return { stopped: true };
+        if (params && params.snapshotBeforeStop && rec && rec.worktreePath && fs.existsSync(rec.worktreePath)) {
+            try {
+                const porcelain = safeGitIn(rec.worktreePath, ["status", "--porcelain=v1"]) || "";
+                const changed = [];
+                for (const line of porcelain.split(/\r?\n/)) {
+                    if (!line || line.length < 4)
+                        continue;
+                    const fp = line.slice(3).trim().replace(/^"|"$/g, "").replace(/\\/g, "/").replace(/\/+$/, "");
+                    const isSharedDep = fp === "node_modules" || fp === ".venv" || fp === "venv" || fp.endsWith("/node_modules");
+                    if (fp && !isSensitive(path.basename(fp)) && !isSharedDep)
+                        changed.push(fp);
+                }
+                if (rec.branchName && changed.length > 0) {
+                    safeGitIn(rec.worktreePath, ["add", "--", ...changed]);
+                    safeGitIn(rec.worktreePath, [
+                        "-c",
+                        "user.name=OSpec Bridge",
+                        "-c",
+                        "user.email=bridge@ospec.local",
+                        "commit",
+                        "-m",
+                        "chore(ospec): pre-steer snapshot via personal bridge",
+                    ]);
+                }
+                const repoRoot = rec.repoRoot || defaultRoot;
+                teardownBridgeWorktree(rec.worktreePath);
+                safeGitIn(repoRoot, ["worktree", "remove", "--force", rec.worktreePath]);
+                safeGitIn(repoRoot, ["worktree", "prune"]);
+                if (fs.existsSync(rec.worktreePath)) {
+                    teardownBridgeWorktree(rec.worktreePath);
+                    try {
+                        fs.rmSync(rec.worktreePath, { recursive: true, force: true });
+                    }
+                    catch { /* ignore */ }
+                }
+            }
+            catch { /* ignore */ }
+        }
+        return { stopped: true, branchName: rec ? rec.branchName : null };
+    }
+    function handleProjectOnboard(params) {
+        assertRunnerAllowed();
+        const rawDir = String((params && params.localPath) || "").trim();
+        if (!rawDir) {
+            throw new Error("请提供要导入的本机项目目录路径");
+        }
+        const resolved = path.resolve(expandTildePath(rawDir));
+        if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+            throw new Error(`你的电脑上不存在该文件夹: ${resolved}`);
+        }
+        const canonicalPath = fs.realpathSync(resolved);
+        if (isBlockedSystemDir(canonicalPath)) {
+            throw new Error(`安全限制：禁止导入系统敏感目录 (${canonicalPath})`);
+        }
+        const projName = (params && typeof params.projectName === "string" && params.projectName.trim()) ||
+            path.basename(canonicalPath) ||
+            "Ospec Project";
+        const autoInitKb = params && params.autoInitKb === false ? false : true;
+        const gitRemoteUrl = safeGitIn(canonicalPath, ["remote", "get-url", "origin"])?.trim() || null;
+        let kbAction = "none";
+        let detectedWorkflows = [];
+        let writtenFiles = [];
+        const initialAudit = auditLocalKbCoverage(projectId, canonicalPath);
+        let kbCoveragePercent = initialAudit.coveragePercent;
+        if (autoInitKb) {
+            const migPreview = migrateExternalWorkflowKb(projectId, projName, canonicalPath, {
+                apply: false,
+                source: "auto",
+                scanModules: true,
+            });
+            if (migPreview.itemCount > 0 && initialAudit.coveragePercent < 100) {
+                const mig = migrateExternalWorkflowKb(projectId, projName, canonicalPath, {
+                    apply: true,
+                    source: "auto",
+                    scanModules: true,
+                });
+                kbAction = "migrated";
+                detectedWorkflows = mig.detectedWorkflows || [];
+                kbCoveragePercent = mig.coveragePercent;
+                writtenFiles = mig.writtenFiles || [];
+            }
+            else if (initialAudit.coveragePercent === 100) {
+                kbAction = "existing";
+                kbCoveragePercent = 100;
+            }
+            else {
+                const boot = bootstrapLocalKb(projectId, projName, canonicalPath, {
+                    force: false,
+                    scanModules: true,
+                });
+                kbAction = "bootstrapped";
+                kbCoveragePercent = boot.coverageAfter;
+                writtenFiles = boot.createdFiles || [];
+            }
+        }
+        const refreshed = scanLocalFourLayerKb(projectId, canonicalPath);
+        return {
+            canonicalPath,
+            projectName: projName,
+            gitRemoteUrl,
+            kbAction,
+            detectedWorkflows,
+            kbCoveragePercent,
+            writtenFiles,
+            entries: refreshed.entries,
+        };
+    }
+    function handleIdeOpen(params) {
+        assertRunnerAllowed();
+        const target = String((params && params.target) || "").trim();
+        if (!["cursor", "vscode", "windsurf", "explorer", "terminal"].includes(target)) {
+            throw new Error(`不支持的本机编辑器目标: ${target}`);
+        }
+        let dirToOpen = "";
+        if (params && typeof params.worktreePath === "string" && params.worktreePath.trim()) {
+            const wtCandidate = path.resolve(expandTildePath(params.worktreePath.trim()));
+            if (fs.existsSync(wtCandidate)) {
+                dirToOpen = fs.realpathSync(wtCandidate);
+            }
+        }
+        if (!dirToOpen) {
+            dirToOpen = resolveRoot(params);
+            if (params && typeof params.subPath === "string" && params.subPath.trim()) {
+                const cleanSub = params.subPath.trim().replace(/\\/g, "/").replace(/^\/+/, "");
+                if (!cleanSub.includes("..")) {
+                    const subCandidate = path.resolve(dirToOpen, ...cleanSub.split("/"));
+                    if (fs.existsSync(subCandidate) && isInsideRoot(dirToOpen, subCandidate)) {
+                        const st = fs.statSync(subCandidate);
+                        dirToOpen = st.isDirectory() ? fs.realpathSync(subCandidate) : fs.realpathSync(path.dirname(subCandidate));
+                    }
+                }
+            }
+        }
+        if (isBlockedSystemDir(dirToOpen)) {
+            throw new Error(`安全限制：禁止打开系统目录 (${dirToOpen})`);
+        }
+        const enrichedPath = getEnrichedPath();
+        const launchDetached = (cmd, args, verbatim = false) => {
+            if (!isAutomatedTestEnv()) {
+                const child = spawn(cmd, args, {
+                    cwd: dirToOpen,
+                    detached: true,
+                    stdio: "ignore",
+                    shell: false,
+                    windowsHide: target !== "terminal",
+                    windowsVerbatimArguments: verbatim,
+                    env: { ...process.env, PATH: enrichedPath },
+                });
+                child.on("error", () => undefined);
+                child.unref();
+            }
+            return `${path.basename(cmd)} ${args.join(" ")}`.trim();
+        };
+        if (target === "explorer") {
+            if (process.platform === "win32")
+                return { opened: true, openedPath: dirToOpen, command: launchDetached("explorer.exe", [dirToOpen]) };
+            if (process.platform === "darwin")
+                return { opened: true, openedPath: dirToOpen, command: launchDetached("open", [dirToOpen]) };
+            return { opened: true, openedPath: dirToOpen, command: launchDetached("xdg-open", [dirToOpen]) };
+        }
+        if (target === "terminal") {
+            if (process.platform === "win32") {
+                const wt = resolveLocalBinary("wt", enrichedPath);
+                if (wt)
+                    return { opened: true, openedPath: dirToOpen, command: launchDetached(wt, ["-d", dirToOpen]) };
+                const comspec = process.env.ComSpec || "cmd.exe";
+                return { opened: true, openedPath: dirToOpen, command: launchDetached(comspec, ["/c", "start", '""', "/D", dirToOpen, "cmd.exe"]) };
+            }
+            if (process.platform === "darwin") {
+                const appName = fs.existsSync("/Applications/iTerm.app") ? "iTerm" : "Terminal";
+                return { opened: true, openedPath: dirToOpen, command: launchDetached("open", ["-a", appName, dirToOpen]) };
+            }
+            for (const term of ["x-terminal-emulator", "gnome-terminal", "konsole", "xfce4-terminal"]) {
+                const bin = resolveLocalBinary(term, enrichedPath);
+                if (bin) {
+                    const args = term === "gnome-terminal" ? [`--working-directory=${dirToOpen}`] : term === "konsole" ? ["--workdir", dirToOpen] : [];
+                    return { opened: true, openedPath: dirToOpen, command: launchDetached(bin, args) };
+                }
+            }
+            throw new Error("未在你的电脑上检测到可用的图形终端程序");
+        }
+        const cliName = target === "vscode" ? "code" : target;
+        let bin = resolveLocalBinary(cliName, enrichedPath);
+        if (!bin && process.platform === "win32") {
+            const home = os.homedir();
+            const localApp = process.env.LOCALAPPDATA || path.join(home, "AppData", "Local");
+            const prog = process.env.ProgramFiles || "C:\\Program Files";
+            const winCandidates = target === "cursor"
+                ? [path.join(localApp, "Programs", "cursor", "Cursor.exe"), path.join(prog, "Cursor", "Cursor.exe")]
+                : target === "vscode"
+                    ? [path.join(localApp, "Programs", "Microsoft VS Code", "Code.exe"), path.join(prog, "Microsoft VS Code", "Code.exe")]
+                    : [path.join(localApp, "Programs", "windsurf", "Windsurf.exe"), path.join(prog, "Windsurf", "Windsurf.exe")];
+            for (const c of winCandidates) {
+                if (fs.existsSync(c)) {
+                    bin = c;
+                    break;
+                }
+            }
+        }
+        if (bin) {
+            const spec = buildSafeCliSpawnSpec(bin, [dirToOpen], enrichedPath);
+            return { opened: true, openedPath: dirToOpen, command: launchDetached(spec.command, spec.args, spec.windowsVerbatimArguments) };
+        }
+        if (process.platform === "darwin") {
+            const appName = target === "cursor" ? "Cursor" : target === "vscode" ? "Visual Studio Code" : "Windsurf";
+            if (fs.existsSync(`/Applications/${appName}.app`)) {
+                return { opened: true, openedPath: dirToOpen, command: launchDetached("open", ["-a", appName, dirToOpen]) };
+            }
+        }
+        throw new Error(`未在你的电脑上检测到已安装的 ${target === "vscode" ? "VS Code" : target} 编辑器`);
     }
     function handleRunnerCleanupWorktree(params) {
         assertRunnerAllowed();
@@ -1581,7 +2143,7 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
             throw new Error(`不支持的独立审查 CLI 引擎: ${runner}`);
         }
         const canonicalRoot = resolveRoot(params);
-        const prompt = String(params.prompt || "");
+        let prompt = String(params.prompt || "");
         const enrichedPath = getEnrichedPath();
         let binName = "claude";
         let cliArgs = ["-p"];
@@ -1645,14 +2207,1052 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
             });
         });
     }
+    const EXCLUDED_STAGE_RE = /(^|\/)(node_modules|\.ospec\/attachments|playwright-report|test-results|coverage)(\/|$)|\.(webm|trace\.zip)$/i;
+    function isSafeBridgeStagePath(relPath) {
+        const norm = String(relPath || "").replace(/\\/g, "/").trim();
+        if (!norm || norm.startsWith("..") || path.isAbsolute(norm))
+            return false;
+        if (isSensitive(path.basename(norm)))
+            return false;
+        if (EXCLUDED_STAGE_RE.test(norm))
+            return false;
+        return true;
+    }
+    function parseBridgePorcelainPaths(statusRaw) {
+        const out = [];
+        const seen = new Set();
+        for (const line of String(statusRaw || "").split(/\r?\n/)) {
+            if (!line || line.length < 4)
+                continue;
+            let fp = line.slice(3).trim().replace(/^"|"$/g, "").replace(/\\/g, "/");
+            if (fp.includes(" -> "))
+                fp = fp.split(" -> ").pop().trim().replace(/^"|"$/g, "");
+            if (isSafeBridgeStagePath(fp) && !seen.has(fp)) {
+                seen.add(fp);
+                out.push(fp);
+            }
+        }
+        return out;
+    }
+    function handleAttachmentSave(params) {
+        assertRunnerAllowed();
+        const mime = String((params && params.mimeType) || "").trim().toLowerCase();
+        const rawFileName = String((params && params.fileName) || "attachment").trim();
+        const rawExt = path.extname(rawFileName).toLowerCase();
+        const imgExtMap = {
+            "image/png": ".png",
+            "image/jpeg": ".jpg",
+            "image/jpg": ".jpg",
+            "image/webp": ".webp",
+            "image/gif": ".gif",
+        };
+        const textExts = new Set([
+            ".md", ".txt", ".json", ".yaml", ".yml", ".csv", ".tsv",
+            ".ts", ".tsx", ".js", ".jsx", ".py", ".go", ".rs", ".java",
+            ".c", ".cpp", ".h", ".cs", ".vue", ".svelte", ".html", ".css",
+            ".scss", ".sql", ".log", ".xml", ".toml", ".ini", ".sh",
+        ]);
+        const docExts = new Set([".pdf", ".docx", ".xlsx"]);
+        let ext = imgExtMap[mime] || "";
+        let kind = "image";
+        if (!ext) {
+            if (textExts.has(rawExt)) {
+                ext = rawExt;
+                kind = "text";
+            }
+            else if (docExts.has(rawExt) || mime === "application/pdf") {
+                ext = docExts.has(rawExt) ? rawExt : ".pdf";
+                kind = "document";
+            }
+            else if (mime.startsWith("text/") || mime === "application/json") {
+                ext = ".txt";
+                kind = "text";
+            }
+            else {
+                throw new Error("不支持的附件类型（支持图片、代码/文本/JSON/CSV/日志及 PDF/Office 文档）");
+            }
+        }
+        let b64 = String((params && params.dataBase64) || "").trim();
+        const commaIdx = b64.indexOf(",");
+        if (b64.startsWith("data:") && commaIdx >= 0) {
+            b64 = b64.slice(commaIdx + 1).trim();
+        }
+        const buf = Buffer.from(b64, "base64");
+        if (buf.length === 0 || buf.length > 10 * 1024 * 1024) {
+            throw new Error("附件体积不合法（上限 10 MB）");
+        }
+        let targetDir;
+        try {
+            const root = resolveRoot(params);
+            targetDir = path.join(root, ".ospec", "attachments");
+            fs.mkdirSync(targetDir, { recursive: true });
+            const gi = path.join(targetDir, ".gitignore");
+            if (!fs.existsSync(gi)) {
+                fs.writeFileSync(gi, "*\n!.gitignore\n", "utf8");
+            }
+        }
+        catch {
+            targetDir = path.join(os.tmpdir(), "ospec-attachments", String(params.projectId || "global"));
+            fs.mkdirSync(targetDir, { recursive: true });
+        }
+        const id = `att-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+        const safeBase = rawFileName
+            .replace(/\.[^.]+$/, "")
+            .replace(/[^a-zA-Z0-9_-]+/g, "-")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 32) || "attachment";
+        const fileName = `${safeBase}-${id}${ext}`;
+        const localPath = path.join(targetDir, fileName);
+        fs.writeFileSync(localPath, buf);
+        const textExcerpt = kind === "text"
+            ? buf.toString("utf8").replace(/\0/g, "").slice(0, 4000)
+            : null;
+        return {
+            id,
+            fileName,
+            mimeType: mime || "application/octet-stream",
+            sizeBytes: buf.length,
+            localPath,
+            kind,
+            textExcerpt,
+        };
+    }
+    function handleGitCommit(params) {
+        assertRunnerAllowed();
+        const canonicalRoot = resolveRoot(params);
+        const message = String((params && params.message) || "").trim();
+        if (!message)
+            throw new Error("请填写 Git 提交说明");
+        const statusRaw = safeGitIn(canonicalRoot, ["status", "--porcelain=v1", "-uall"]) || "";
+        const safePaths = parseBridgePorcelainPaths(statusRaw);
+        if (safePaths.length === 0) {
+            throw new Error("当前开发机工作区没有可提交的代码变更");
+        }
+        for (let i = 0; i < safePaths.length; i += 40) {
+            execFileSync("git", ["add", "-A", "--", ...safePaths.slice(i, i + 40)], {
+                cwd: canonicalRoot,
+                stdio: "ignore",
+                timeout: 12000,
+                windowsHide: true,
+            });
+        }
+        const cfgName = safeGitIn(canonicalRoot, ["config", "user.name"])?.trim() || "";
+        const cfgEmail = safeGitIn(canonicalRoot, ["config", "user.email"])?.trim() || "";
+        const commitArgs = [];
+        if (!cfgName)
+            commitArgs.push("-c", "user.name=OSpec Bridge");
+        if (!cfgEmail)
+            commitArgs.push("-c", "user.email=bridge@ospec.local");
+        commitArgs.push("commit", "-m", message);
+        execFileSync("git", commitArgs, {
+            cwd: canonicalRoot,
+            stdio: ["ignore", "pipe", "pipe"],
+            timeout: 15000,
+            windowsHide: true,
+        });
+        const commitSha = safeGitIn(canonicalRoot, ["rev-parse", "--short", "HEAD"])?.trim() || null;
+        const branch = safeGitIn(canonicalRoot, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim() || null;
+        let pushed = false;
+        let pushNote = "";
+        if (params && params.push) {
+            try {
+                const remoteOrigin = safeGitIn(canonicalRoot, ["remote", "get-url", "origin"])?.trim() || "";
+                const proxyArgs = detectGitProxyArgs(remoteOrigin, canonicalRoot);
+                execFileSync("git", [...proxyArgs, "push"], {
+                    cwd: canonicalRoot,
+                    stdio: ["ignore", "pipe", "pipe"],
+                    timeout: 30000,
+                    windowsHide: true,
+                });
+                pushed = true;
+            }
+            catch (err) {
+                const msg = err && err.message ? String(err.message).split(/\r?\n/)[0].slice(0, 120) : "推送未完成";
+                pushNote = `（本地已提交，但推送远端未完成：${msg}）`;
+            }
+        }
+        return {
+            committed: true,
+            pushed,
+            commitSha,
+            branch,
+            filesCommitted: safePaths.length,
+            summary: pushed
+                ? `已在开发机提交 ${safePaths.length} 个文件至 ${branch || "HEAD"} (${commitSha}) 并推送到远端`
+                : `已在开发机提交 ${safePaths.length} 个文件至 ${branch || "HEAD"} (${commitSha})${pushNote}`,
+        };
+    }
+    function handleGitCheckpointsList(params) {
+        const canonicalRoot = resolveRoot(params);
+        const raw = safeGitIn(canonicalRoot, [
+            "for-each-ref",
+            "--sort=-creatordate",
+            "--format=%(refname:short)|%(*objectname:short)|%(objectname:short)|%(creatordate:iso-strict)|%(contents:subject)",
+            "refs/tags/ospec-checkpoint",
+        ]);
+        if (!raw)
+            return [];
+        const items = [];
+        for (const line of raw.split(/\r?\n/)) {
+            const t = line.trim();
+            if (!t)
+                continue;
+            const [tag, derefSha, objSha, createdAt, ...subj] = t.split("|");
+            if (!tag || !tag.startsWith("ospec-checkpoint/"))
+                continue;
+            items.push({
+                tag,
+                commitSha: (derefSha || objSha || "").trim(),
+                createdAt: (createdAt || new Date().toISOString()).trim(),
+                label: subj.join("|").trim() || tag.replace(/^ospec-checkpoint\//, ""),
+            });
+            if (items.length >= 30)
+                break;
+        }
+        return items;
+    }
+    function handleGitCheckpointCreate(params) {
+        assertRunnerAllowed();
+        const canonicalRoot = resolveRoot(params);
+        const label = String((params && params.label) || "").trim().slice(0, 120) || "手动安全快照";
+        const gitDirRaw = safeGitIn(canonicalRoot, ["rev-parse", "--git-dir"])?.trim() || ".git";
+        const realGitDir = path.resolve(canonicalRoot, gitDirRaw);
+        const realIndex = path.join(realGitDir, "index");
+        const tmpIndex = path.join(os.tmpdir(), `ospec-bridge-ckpt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+        let commitSha = "";
+        try {
+            if (fs.existsSync(realIndex)) {
+                fs.copyFileSync(realIndex, tmpIndex);
+            }
+            const tmpEnv = { ...process.env, GIT_INDEX_FILE: tmpIndex };
+            const statusRaw = safeGitIn(canonicalRoot, ["status", "--porcelain=v1", "-uall"]) || "";
+            const safePaths = parseBridgePorcelainPaths(statusRaw);
+            for (let i = 0; i < safePaths.length; i += 40) {
+                execFileSync("git", ["add", "-A", "--", ...safePaths.slice(i, i + 40)], {
+                    cwd: canonicalRoot,
+                    env: tmpEnv,
+                    stdio: "ignore",
+                    timeout: 12000,
+                    windowsHide: true,
+                });
+            }
+            const treeSha = execFileSync("git", ["write-tree"], {
+                cwd: canonicalRoot,
+                env: tmpEnv,
+                encoding: "utf8",
+                timeout: 10000,
+                windowsHide: true,
+            }).trim();
+            const headSha = safeGitIn(canonicalRoot, ["rev-parse", "--verify", "HEAD"])?.trim() || null;
+            const ctArgs = ["-c", "user.name=OSpec Checkpoint", "-c", "user.email=checkpoint@ospec.local", "commit-tree", treeSha];
+            if (headSha)
+                ctArgs.push("-p", headSha);
+            ctArgs.push("-m", label);
+            commitSha = execFileSync("git", ctArgs, {
+                cwd: canonicalRoot,
+                env: tmpEnv,
+                encoding: "utf8",
+                timeout: 10000,
+                windowsHide: true,
+            }).trim();
+        }
+        finally {
+            try {
+                if (fs.existsSync(tmpIndex))
+                    fs.rmSync(tmpIndex, { force: true });
+            }
+            catch { /* ignore */ }
+        }
+        const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+        const tag = `ospec-checkpoint/${stamp}-${commitSha.slice(0, 6)}`;
+        execFileSync("git", ["-c", "user.name=OSpec Checkpoint", "-c", "user.email=checkpoint@ospec.local", "tag", "-a", tag, commitSha, "-m", label], { cwd: canonicalRoot, stdio: "ignore", timeout: 10000, windowsHide: true });
+        return {
+            tag,
+            label,
+            commitSha: commitSha.slice(0, 8),
+            createdAt: new Date().toISOString(),
+        };
+    }
+    function handleGitCheckpointRestore(params) {
+        assertRunnerAllowed();
+        const canonicalRoot = resolveRoot(params);
+        const tag = String((params && params.tag) || "").trim();
+        if (!tag.startsWith("ospec-checkpoint/") || !SAFE_GIT_REF_RE.test(tag)) {
+            throw new Error("非法的安全快照标识");
+        }
+        const targetSha = safeGitIn(canonicalRoot, ["rev-parse", "--verify", `refs/tags/${tag}^{commit}`])?.trim();
+        if (!targetSha) {
+            throw new Error(`未找到快照: ${tag}`);
+        }
+        let backupTag = null;
+        const dirtyBefore = (safeGitIn(canonicalRoot, ["status", "--porcelain=v1", "-uall"]) || "").trim();
+        if (dirtyBefore) {
+            try {
+                const bk = handleGitCheckpointCreate({
+                    ...params,
+                    label: `回滚前自动备份 (目标 ${tag.replace(/^ospec-checkpoint\//, "")})`,
+                });
+                backupTag = bk.tag;
+            }
+            catch {
+                backupTag = null;
+            }
+        }
+        const treeRaw = safeGitIn(canonicalRoot, ["ls-tree", "-r", "--name-only", targetSha]) || "";
+        const snapshotFiles = new Set(treeRaw.split(/\r?\n/).map((s) => s.trim().replace(/\\/g, "/")).filter(Boolean));
+        if (snapshotFiles.size > 0) {
+            execFileSync("git", ["checkout", targetSha, "--", "."], {
+                cwd: canonicalRoot,
+                stdio: "ignore",
+                timeout: 15000,
+                windowsHide: true,
+            });
+        }
+        const currentDirty = parseBridgePorcelainPaths(safeGitIn(canonicalRoot, ["status", "--porcelain=v1", "-uall"]) || "");
+        for (const relPath of currentDirty) {
+            if (!snapshotFiles.has(relPath) && isSafeBridgeStagePath(relPath)) {
+                const absTarget = path.resolve(canonicalRoot, relPath);
+                if (isInsideRoot(canonicalRoot, absTarget) && fs.existsSync(absTarget)) {
+                    try {
+                        fs.rmSync(absTarget, { force: true });
+                    }
+                    catch { /* ignore */ }
+                }
+            }
+        }
+        if (safeGitIn(canonicalRoot, ["rev-parse", "--verify", "HEAD"])?.trim()) {
+            safeGitIn(canonicalRoot, ["reset", "-q", "HEAD"]);
+        }
+        return {
+            restored: true,
+            tag,
+            commitSha: targetSha.slice(0, 8),
+            backupTag,
+            summary: backupTag
+                ? `已在开发机无损回滚至快照 ${tag.replace(/^ospec-checkpoint\//, "")}（已自动备份为 ${backupTag.replace(/^ospec-checkpoint\//, "")}）`
+                : `已在开发机无损回滚至快照 ${tag.replace(/^ospec-checkpoint\//, "")}`,
+        };
+    }
+    function handleGitPushBranch(params) {
+        assertRunnerAllowed();
+        const canonicalRoot = resolveRoot(params);
+        const branchName = String((params && params.branchName) || "").trim();
+        if (!branchName || !SAFE_GIT_REF_RE.test(branchName) || branchName.startsWith("-")) {
+            throw new Error("非法的 Git 分支名称");
+        }
+        if (!safeGitIn(canonicalRoot, ["rev-parse", "--verify", branchName])?.trim()) {
+            throw new Error(`未在本地仓库找到分支: ${branchName}`);
+        }
+        const targetBranch = (params && params.targetBranch && String(params.targetBranch).trim()) ||
+            safeGitIn(canonicalRoot, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim() ||
+            "main";
+        const remoteUrl = safeGitIn(canonicalRoot, ["remote", "get-url", "origin"])?.trim() || "";
+        if (!remoteUrl) {
+            throw new Error("开发机本地仓库尚未配置 git remote origin 地址");
+        }
+        let pushed = false;
+        let pushNote = "";
+        if (!(params && params.dryRun)) {
+            try {
+                const proxyArgs = detectGitProxyArgs(remoteUrl, canonicalRoot);
+                execFileSync("git", [...proxyArgs, "push", "-u", "origin", branchName], {
+                    cwd: canonicalRoot,
+                    stdio: ["ignore", "pipe", "pipe"],
+                    timeout: 30000,
+                    windowsHide: true,
+                });
+                pushed = true;
+            }
+            catch (err) {
+                const msg = err && err.message ? String(err.message).split(/\r?\n/)[0].slice(0, 120) : "推送未完成";
+                pushNote = `（远端推送未完成：${msg}）`;
+            }
+        }
+        return {
+            pushed,
+            branchName,
+            targetBranch,
+            remoteUrl,
+            pushNote,
+        };
+    }
+    function handleGitWorktreesList(params) {
+        const canonicalRoot = resolveRoot(params);
+        const listRaw = safeGitIn(canonicalRoot, ["worktree", "list", "--porcelain"]);
+        if (!listRaw)
+            return [];
+        const activeWtPaths = new Set();
+        for (const rec of activeRunners.values()) {
+            if (rec.status === "running" && rec.worktreePath) {
+                activeWtPaths.add(path.resolve(rec.worktreePath).toLowerCase());
+            }
+        }
+        const blocks = listRaw.trim().split(/\r?\n\r?\n+/);
+        const out = [];
+        for (let idx = 0; idx < blocks.length; idx += 1) {
+            const block = blocks[idx];
+            let wtPath = "";
+            let headSha = null;
+            let branchName = null;
+            for (const line of block.split(/\r?\n/)) {
+                if (line.startsWith("worktree "))
+                    wtPath = line.slice(9).trim();
+                else if (line.startsWith("HEAD "))
+                    headSha = line.slice(5).trim().slice(0, 8);
+                else if (line.startsWith("branch "))
+                    branchName = line.slice(7).trim().replace(/^refs\/heads\//, "");
+            }
+            if (!wtPath)
+                continue;
+            const resolvedWt = path.resolve(wtPath);
+            if (idx === 0 || resolvedWt.toLowerCase() === canonicalRoot.toLowerCase())
+                continue;
+            let dirtyFilesCount = 0;
+            if (fs.existsSync(resolvedWt)) {
+                const stRaw = safeGitIn(resolvedWt, ["status", "--porcelain=v1"]) || "";
+                dirtyFilesCount = parseBridgePorcelainPaths(stRaw).length;
+            }
+            out.push({
+                worktreePath: resolvedWt,
+                branchName,
+                headSha,
+                isMain: false,
+                isDirty: dirtyFilesCount > 0,
+                dirtyFilesCount,
+                hasActiveRun: activeWtPaths.has(resolvedWt.toLowerCase()),
+            });
+        }
+        return out;
+    }
+    function handleGitWorktreesPrune(params) {
+        assertRunnerAllowed();
+        const canonicalRoot = resolveRoot(params);
+        safeGitIn(canonicalRoot, ["worktree", "prune"]);
+        const secondary = handleGitWorktreesList(params);
+        const targetNorm = params && params.worktreePath ? path.resolve(String(params.worktreePath)).toLowerCase() : null;
+        const candidates = targetNorm
+            ? secondary.filter((w) => path.resolve(w.worktreePath).toLowerCase() === targetNorm)
+            : secondary;
+        const removedPaths = [];
+        let skippedDirtyCount = 0;
+        for (const wt of candidates) {
+            if (wt.hasActiveRun)
+                continue;
+            if (wt.isDirty && !(params && params.includeDirty)) {
+                skippedDirtyCount += 1;
+                continue;
+            }
+            teardownBridgeWorktree(wt.worktreePath);
+            const rmArgs = params && params.includeDirty
+                ? ["worktree", "remove", "--force", wt.worktreePath]
+                : ["worktree", "remove", wt.worktreePath];
+            const ok = safeGitIn(canonicalRoot, rmArgs);
+            if (ok === null && fs.existsSync(wt.worktreePath)) {
+                if (params && params.includeDirty) {
+                    try {
+                        fs.rmSync(wt.worktreePath, { recursive: true, force: true });
+                    }
+                    catch {
+                        continue;
+                    }
+                }
+                else {
+                    continue;
+                }
+            }
+            removedPaths.push(wt.worktreePath);
+        }
+        safeGitIn(canonicalRoot, ["worktree", "prune"]);
+        return {
+            removedCount: removedPaths.length,
+            removedPaths,
+            skippedDirtyCount,
+        };
+    }
+    function handleGitFileAction(params = {}) {
+        assertRunnerAllowed();
+        const canonicalRoot = resolveRoot(params);
+        const rawPath = String(params.filePath || "").trim().replace(/\\/g, "/").replace(/^\/+/, "");
+        if (!rawPath || rawPath.includes("\0") || /^[A-Za-z]:/.test(rawPath)) {
+            throw new Error("非法的文件相对路径");
+        }
+        const segs = rawPath.split("/").filter(Boolean);
+        if (segs.length === 0 || segs.some((s) => s === "." || s === ".." || s === ".git")) {
+            throw new Error("禁止操作上级目录或 .git 元数据文件");
+        }
+        const cleanFilePath = segs.join("/");
+        if (/(^|\/)(\.env($|\..+)|id_rsa|id_ed25519|.*\.(pem|key|p12|pfx|keystore))$/i.test(cleanFilePath)) {
+            throw new Error("安全保护：禁止直接采纳或还原敏感密钥文件");
+        }
+        const absInMain = path.resolve(canonicalRoot, ...segs);
+        const relCheck = path.relative(process.platform === "win32" ? canonicalRoot.toLowerCase() : canonicalRoot, process.platform === "win32" ? absInMain.toLowerCase() : absInMain);
+        if (!relCheck || relCheck.startsWith("..") || path.isAbsolute(relCheck)) {
+            throw new Error("目标文件超出仓库边界");
+        }
+        const action = params.action;
+        const rawBranch = params.branchName ? String(params.branchName).trim() : null;
+        if (rawBranch && (!/^[A-Za-z0-9._/-]{1,120}$/.test(rawBranch) || rawBranch.startsWith("-"))) {
+            throw new Error("分支名称格式不合法");
+        }
+        const currentMainBranch = (safeGitIn(canonicalRoot, ["rev-parse", "--abbrev-ref", "HEAD"]) || "HEAD").trim();
+        if (action === "apply_to_base") {
+            if (!rawBranch || rawBranch === currentMainBranch) {
+                throw new Error("请先选择独立 AI 分支后再执行单文件采纳");
+            }
+            if (safeGitIn(canonicalRoot, ["rev-parse", "--verify", rawBranch]) === null) {
+                throw new Error(`未找到分支 ${rawBranch}`);
+            }
+            const existsOnBranch = safeGitIn(canonicalRoot, ["cat-file", "-e", `${rawBranch}:${cleanFilePath}`]) !== null;
+            if (existsOnBranch) {
+                safeGitIn(canonicalRoot, ["checkout", rawBranch, "--", cleanFilePath]);
+            }
+            else {
+                safeGitIn(canonicalRoot, ["rm", "-f", "--ignore-unmatch", "--", cleanFilePath]);
+                if (fs.existsSync(absInMain))
+                    fs.rmSync(absInMain, { force: true });
+            }
+            const headSha = (safeGitIn(canonicalRoot, ["rev-parse", "--short", "HEAD"]) || "").trim() || null;
+            return {
+                ok: true,
+                action,
+                filePath: cleanFilePath,
+                branchName: rawBranch,
+                commitSha: headSha,
+                summary: `已在你的开发机将分支 ${rawBranch} 的 ${cleanFilePath} 采纳至主工作区`,
+            };
+        }
+        if (!rawBranch || rawBranch === currentMainBranch) {
+            const tracked = safeGitIn(canonicalRoot, ["cat-file", "-e", `HEAD:${cleanFilePath}`]) !== null;
+            if (tracked) {
+                safeGitIn(canonicalRoot, ["checkout", "HEAD", "--", cleanFilePath]);
+            }
+            else {
+                safeGitIn(canonicalRoot, ["rm", "-f", "--ignore-unmatch", "--", cleanFilePath]);
+                if (fs.existsSync(absInMain))
+                    fs.rmSync(absInMain, { force: true });
+            }
+            const headSha = (safeGitIn(canonicalRoot, ["rev-parse", "--short", "HEAD"]) || "").trim() || null;
+            return {
+                ok: true,
+                action: "revert_file",
+                filePath: cleanFilePath,
+                branchName: null,
+                commitSha: headSha,
+                summary: `已在你的开发机将 ${cleanFilePath} 还原至 HEAD`,
+            };
+        }
+        const mergeBase = (safeGitIn(canonicalRoot, ["merge-base", "HEAD", rawBranch]) || "HEAD").trim();
+        const secondary = handleGitWorktreesList(params);
+        const mounted = secondary.find((w) => w.branchName === rawBranch);
+        if (mounted && mounted.hasActiveRun) {
+            throw new Error(`分支 ${rawBranch} 正在执行 AI 任务，请等待完成后再还原`);
+        }
+        let targetWtDir = mounted && fs.existsSync(mounted.worktreePath) ? mounted.worktreePath : "";
+        let tempMounted = false;
+        if (!targetWtDir) {
+            targetWtDir = path.join(os.tmpdir(), `ospec-bridge-surg-${Date.now().toString(36)}`);
+            if (safeGitIn(canonicalRoot, ["worktree", "add", targetWtDir, rawBranch]) === null) {
+                throw new Error(`无法挂载分支 ${rawBranch}`);
+            }
+            tempMounted = true;
+        }
+        let newSha = null;
+        try {
+            const absInWt = path.resolve(targetWtDir, ...segs);
+            const existedAtBase = safeGitIn(targetWtDir, ["cat-file", "-e", `${mergeBase}:${cleanFilePath}`]) !== null;
+            if (existedAtBase) {
+                safeGitIn(targetWtDir, ["checkout", mergeBase, "--", cleanFilePath]);
+                safeGitIn(targetWtDir, ["add", "--", cleanFilePath]);
+            }
+            else {
+                safeGitIn(targetWtDir, ["rm", "-f", "--ignore-unmatch", "--", cleanFilePath]);
+                if (fs.existsSync(absInWt))
+                    fs.rmSync(absInWt, { force: true });
+                safeGitIn(targetWtDir, ["add", "-A", "--", cleanFilePath]);
+            }
+            const delta = (safeGitIn(targetWtDir, ["status", "--porcelain=v1", "--", cleanFilePath]) || "").trim();
+            if (delta) {
+                safeGitIn(targetWtDir, [
+                    "-c", "user.name=Ospec Reviewer",
+                    "-c", "user.email=ospec@local",
+                    "commit", "-m", `chore(review): revert ${cleanFilePath} to base`, "--", cleanFilePath
+                ]);
+            }
+            newSha = (safeGitIn(targetWtDir, ["rev-parse", "--short", "HEAD"]) || "").trim() || null;
+        }
+        finally {
+            if (tempMounted) {
+                safeGitIn(canonicalRoot, ["worktree", "remove", "--force", targetWtDir]);
+                try {
+                    fs.rmSync(targetWtDir, { recursive: true, force: true });
+                }
+                catch { /* ignore */ }
+                safeGitIn(canonicalRoot, ["worktree", "prune"]);
+            }
+        }
+        return {
+            ok: true,
+            action: "revert_file",
+            filePath: cleanFilePath,
+            branchName: rawBranch,
+            commitSha: newSha,
+            summary: `已在你的开发机将分支 ${rawBranch} 中的 ${cleanFilePath} 还原回基线`,
+        };
+    }
+    function handleEnvUsageQuota(params = {}) {
+        const homeDir = params && typeof params.homeDir === "string" && params.homeDir.trim()
+            ? path.resolve(params.homeDir)
+            : os.homedir();
+        const nowMs = Date.now();
+        const MS_5H = 5 * 3600 * 1000;
+        const MS_24H = 24 * 3600 * 1000;
+        const MS_7D = 7 * 86400 * 1000;
+        const MS_30D = 30 * 86400 * 1000;
+        const MAX_TAIL = 2 * 1024 * 1024;
+        const emptyRoll = () => ({
+            inputTokens: 0,
+            cachedTokens: 0,
+            outputTokens: 0,
+            reasoningTokens: 0,
+            totalTokens: 0,
+            estimatedCostUsd: 0,
+            turnsCount: 0,
+        });
+        const addRoll = (b, d) => {
+            b.inputTokens += d.input;
+            b.cachedTokens += d.cached;
+            b.outputTokens += d.output;
+            b.reasoningTokens += d.reasoning;
+            b.totalTokens += d.input + d.cached + d.output;
+            b.estimatedCostUsd = Number((b.estimatedCostUsd + d.costUsd).toFixed(4));
+            b.turnsCount += 1;
+        };
+        const readTail = (fp, sz) => {
+            if (sz <= MAX_TAIL)
+                return fs.readFileSync(fp, "utf8");
+            const fd = fs.openSync(fp, "r");
+            try {
+                const buf = Buffer.alloc(MAX_TAIL);
+                const read = fs.readSync(fd, buf, 0, MAX_TAIL, sz - MAX_TAIL);
+                const s = buf.subarray(0, read).toString("utf8");
+                const nl = s.indexOf("\n");
+                return nl >= 0 ? s.slice(nl + 1) : s;
+            }
+            finally {
+                fs.closeSync(fd);
+            }
+        };
+        const collectJsonl = (dir, cutoff, maxD, d = 0, out = []) => {
+            if (!fs.existsSync(dir) || d > maxD)
+                return out;
+            let ents = [];
+            try {
+                ents = fs.readdirSync(dir, { withFileTypes: true });
+            }
+            catch {
+                return out;
+            }
+            for (const e of ents) {
+                const full = path.join(dir, e.name);
+                if (e.isDirectory())
+                    collectJsonl(full, cutoff, maxD, d + 1, out);
+                else if (e.name.endsWith(".jsonl") && e.name !== "transcript_full.jsonl") {
+                    try {
+                        const st = fs.statSync(full);
+                        if (st.size > 0 && st.mtimeMs >= cutoff)
+                            out.push({ full, mtimeMs: st.mtimeMs, size: st.size });
+                    }
+                    catch { /* ignore */ }
+                }
+            }
+            return out;
+        };
+        const topModelsFrom = (m) => Array.from(m.entries())
+            .map(([model, v]) => ({ model, totalTokens: v.totalTokens, outputTokens: v.outputTokens, turnsCount: v.turnsCount }))
+            .sort((a, b) => b.totalTokens - a.totalTokens)
+            .slice(0, 4);
+        const epochIso = (raw) => {
+            const n = Number(raw);
+            if (!Number.isFinite(n) || n <= 0)
+                return null;
+            return new Date(n > 1e11 ? n : n * 1000).toISOString();
+        };
+        const fmtWinLabel = (mins, primary) => {
+            const m = Number(mins);
+            if (!m || !Number.isFinite(m))
+                return primary ? "主配额窗口" : "次级限频窗口";
+            if (m <= 360)
+                return `${Math.round((m / 60) * 10) / 10} 小时限频窗口`;
+            if (m <= 1440)
+                return "24 小时日配额";
+            if (m <= 10800)
+                return `${Math.round(m / 1440)} 天周配额`;
+            return `${Math.round(m / 1440)} 天周期配额`;
+        };
+        // 1. Codex
+        const codex5h = emptyRoll(), codex24h = emptyRoll(), codex7d = emptyRoll();
+        const codexModels = new Map();
+        let codexLastMs = 0, latestRlTs = 0, latestRl = null;
+        const codexFiles = collectJsonl(path.join(homeDir, ".codex", "sessions"), nowMs - MS_30D, 4)
+            .sort((a, b) => b.mtimeMs - a.mtimeMs)
+            .slice(0, 40);
+        for (const f of codexFiles) {
+            let txt = "";
+            try {
+                txt = readTail(f.full, f.size);
+            }
+            catch {
+                continue;
+            }
+            const truncated = f.size > MAX_TAIL;
+            let seeded = false;
+            let sModel = "codex";
+            let prev = { input: 0, cached: 0, output: 0, reasoning: 0 };
+            for (const line of txt.split(/\r?\n/)) {
+                if (!line)
+                    continue;
+                if (line.includes('"turn_context"') || line.includes('"session_meta"')) {
+                    try {
+                        const meta = JSON.parse(line);
+                        const m = meta?.payload?.model || meta?.payload?.collaboration_mode?.settings?.model;
+                        if (typeof m === "string" && m)
+                            sModel = m;
+                    }
+                    catch { /* ignore */ }
+                    continue;
+                }
+                if (!line.includes('"token_count"'))
+                    continue;
+                try {
+                    const obj = JSON.parse(line);
+                    if (obj?.payload?.type !== "token_count")
+                        continue;
+                    const ts = obj.timestamp ? Date.parse(obj.timestamp) : f.mtimeMs;
+                    if (Number.isFinite(ts) && ts > codexLastMs)
+                        codexLastMs = ts;
+                    if (obj.payload.rate_limits && ts >= latestRlTs) {
+                        latestRlTs = ts;
+                        latestRl = obj.payload.rate_limits;
+                    }
+                    const tot = obj.payload.info?.total_token_usage;
+                    const last = obj.payload.info?.last_token_usage;
+                    let dIn = 0, dCa = 0, dOut = 0, dRe = 0;
+                    if (tot) {
+                        const cIn = Number(tot.input_tokens) || 0, cCa = Number(tot.cached_input_tokens) || 0;
+                        const cOut = Number(tot.output_tokens) || 0, cRe = Number(tot.reasoning_output_tokens) || 0;
+                        if (truncated && !seeded) {
+                            seeded = true;
+                            prev = { input: cIn, cached: cCa, output: cOut, reasoning: cRe };
+                            dIn = Number(last?.input_tokens) || 0;
+                            dCa = Number(last?.cached_input_tokens) || 0;
+                            dOut = Number(last?.output_tokens) || 0;
+                            dRe = Number(last?.reasoning_output_tokens) || 0;
+                        }
+                        else {
+                            dIn = Math.max(0, cIn - prev.input);
+                            dCa = Math.max(0, cCa - prev.cached);
+                            dOut = Math.max(0, cOut - prev.output);
+                            dRe = Math.max(0, cRe - prev.reasoning);
+                            prev = { input: cIn, cached: cCa, output: cOut, reasoning: cRe };
+                        }
+                    }
+                    else if (last) {
+                        dIn = Number(last.input_tokens) || 0;
+                        dCa = Number(last.cached_input_tokens) || 0;
+                        dOut = Number(last.output_tokens) || 0;
+                        dRe = Number(last.reasoning_output_tokens) || 0;
+                    }
+                    const unc = Math.max(0, dIn - dCa);
+                    if (unc === 0 && dCa === 0 && dOut === 0)
+                        continue;
+                    const age = nowMs - ts;
+                    const delta = { input: unc, cached: dCa, output: dOut, reasoning: dRe, costUsd: (unc * 2.5 + dCa * 0.25 + dOut * 10) / 1e6 };
+                    if (age <= MS_7D) {
+                        addRoll(codex7d, delta);
+                        const cm = codexModels.get(sModel) || { totalTokens: 0, outputTokens: 0, turnsCount: 0 };
+                        cm.totalTokens += unc + dCa + dOut;
+                        cm.outputTokens += dOut;
+                        cm.turnsCount += 1;
+                        codexModels.set(sModel, cm);
+                    }
+                    if (age <= MS_24H)
+                        addRoll(codex24h, delta);
+                    if (age <= MS_5H)
+                        addRoll(codex5h, delta);
+                }
+                catch { /* ignore */ }
+            }
+        }
+        const codexQuotas = [];
+        let codexPlan = null, codexCredits = null;
+        if (latestRl) {
+            if (typeof latestRl.plan_type === "string" && latestRl.plan_type.trim())
+                codexPlan = `Codex ${latestRl.plan_type.toUpperCase()}`;
+            if (latestRl.credits?.unlimited)
+                codexCredits = "Unlimited";
+            else if (latestRl.credits?.balance !== undefined && latestRl.credits?.balance !== null) {
+                const n = Number(latestRl.credits.balance);
+                if (Number.isFinite(n))
+                    codexCredits = n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+            if (latestRl.primary && typeof latestRl.primary.used_percent === "number") {
+                codexQuotas.push({
+                    label: fmtWinLabel(latestRl.primary.window_minutes, true),
+                    usedPercent: Math.min(100, Math.max(0, Math.round(latestRl.primary.used_percent))),
+                    resetsAt: epochIso(latestRl.primary.resets_at),
+                    windowMinutes: latestRl.primary.window_minutes ?? null,
+                    exactFromProvider: true,
+                });
+            }
+            if (latestRl.secondary && typeof latestRl.secondary.used_percent === "number") {
+                codexQuotas.push({
+                    label: fmtWinLabel(latestRl.secondary.window_minutes, false),
+                    usedPercent: Math.min(100, Math.max(0, Math.round(latestRl.secondary.used_percent))),
+                    resetsAt: epochIso(latestRl.secondary.resets_at),
+                    windowMinutes: latestRl.secondary.window_minutes ?? null,
+                    exactFromProvider: true,
+                });
+            }
+        }
+        // 2. Claude Code
+        const claudeRoot = path.join(homeDir, ".claude");
+        const claudeJson = path.join(homeDir, ".claude.json");
+        let claudePlan = null;
+        if (fs.existsSync(claudeJson)) {
+            try {
+                const cj = JSON.parse(fs.readFileSync(claudeJson, "utf8"));
+                if (cj?.hasAvailableSubscription)
+                    claudePlan = cj.hasOpusPlanDefault ? "Claude Max / Pro" : "Claude Subscription";
+            }
+            catch { /* ignore */ }
+        }
+        const claude5h = emptyRoll(), claude24h = emptyRoll(), claude7d = emptyRoll();
+        const claudeModels = new Map();
+        let claudeLastMs = 0;
+        const claudeFiles = collectJsonl(path.join(claudeRoot, "projects"), nowMs - MS_7D, 3)
+            .sort((a, b) => b.mtimeMs - a.mtimeMs)
+            .slice(0, 40);
+        for (const f of claudeFiles) {
+            let txt = "";
+            try {
+                txt = readTail(f.full, f.size);
+            }
+            catch {
+                continue;
+            }
+            const snaps = new Map();
+            let idx = 0;
+            for (const line of txt.split(/\r?\n/)) {
+                idx += 1;
+                if (!line || !line.includes('"input_tokens"'))
+                    continue;
+                try {
+                    const obj = JSON.parse(line);
+                    const u = obj?.message?.usage;
+                    if (!u)
+                        continue;
+                    const model = obj?.message?.model || "claude";
+                    if (model === "<synthetic>")
+                        continue;
+                    const ts = obj.timestamp ? Date.parse(obj.timestamp) : f.mtimeMs;
+                    const inp = (Number(u.input_tokens) || 0) + (Number(u.cache_creation_input_tokens) || 0);
+                    const ca = Number(u.cache_read_input_tokens) || 0;
+                    const out = Number(u.output_tokens) || 0;
+                    const th = Number(u.output_tokens_details?.thinking_tokens) || 0;
+                    if (inp === 0 && ca === 0 && out === 0)
+                        continue;
+                    snaps.set(obj?.message?.id || `${f.full}#${idx}`, { ts, model, inp, ca, out, th });
+                }
+                catch { /* ignore */ }
+            }
+            for (const s of snaps.values()) {
+                if (Number.isFinite(s.ts) && s.ts > claudeLastMs)
+                    claudeLastMs = s.ts;
+                const age = nowMs - s.ts;
+                const delta = { input: s.inp, cached: s.ca, output: s.out, reasoning: s.th, costUsd: (s.inp * 3 + s.ca * 0.3 + s.out * 15) / 1e6 };
+                if (age <= MS_7D) {
+                    addRoll(claude7d, delta);
+                    const cm = claudeModels.get(s.model) || { totalTokens: 0, outputTokens: 0, turnsCount: 0 };
+                    cm.totalTokens += s.inp + s.ca + s.out;
+                    cm.outputTokens += s.out;
+                    cm.turnsCount += 1;
+                    claudeModels.set(s.model, cm);
+                }
+                if (age <= MS_24H)
+                    addRoll(claude24h, delta);
+                if (age <= MS_5H)
+                    addRoll(claude5h, delta);
+            }
+        }
+        // 3. Antigravity / Gemini (agy)
+        const agyRoots = new Set([
+            path.join(homeDir, ".gemini", "antigravity-cli", "brain"),
+            path.join(homeDir, ".gemini", "antigravity", "brain"),
+        ]);
+        if (path.resolve(homeDir) === path.resolve(os.homedir())) {
+            const pCands = [
+                path.resolve(process.cwd(), "..", "..", "userdata", "providers", "antigravity"),
+                "D:\\Apps\\T3-Extend\\data\\userdata\\providers\\antigravity",
+                process.env.APPDATA ? path.join(process.env.APPDATA, "T3-Extend", "userdata", "providers", "antigravity") : "",
+                process.env.APPDATA ? path.join(process.env.APPDATA, "T3 Code", "userdata", "providers", "antigravity") : "",
+                path.join(homeDir, "Library", "Application Support", "T3 Code", "userdata", "providers", "antigravity"),
+            ].filter(Boolean);
+            for (const pr of pCands) {
+                if (!fs.existsSync(pr))
+                    continue;
+                try {
+                    for (const sub of fs.readdirSync(pr, { withFileTypes: true })) {
+                        if (sub.isDirectory()) {
+                            const cb = path.join(pr, sub.name, "antigravity-acp", "brain");
+                            if (fs.existsSync(cb))
+                                agyRoots.add(cb);
+                        }
+                    }
+                }
+                catch { /* ignore */ }
+            }
+        }
+        const agyFiles = [];
+        let agyAvail = fs.existsSync(path.join(homeDir, ".gemini"));
+        for (const br of agyRoots) {
+            if (!fs.existsSync(br))
+                continue;
+            agyAvail = true;
+            try {
+                for (const c of fs.readdirSync(br, { withFileTypes: true })) {
+                    if (!c.isDirectory())
+                        continue;
+                    const tr = path.join(br, c.name, ".system_generated", "logs", "transcript.jsonl");
+                    if (!fs.existsSync(tr))
+                        continue;
+                    const st = fs.statSync(tr);
+                    if (st.size > 0 && st.mtimeMs >= nowMs - MS_7D)
+                        agyFiles.push({ full: tr, mtimeMs: st.mtimeMs, size: st.size });
+                }
+            }
+            catch { /* ignore */ }
+        }
+        agyFiles.sort((a, b) => b.mtimeMs - a.mtimeMs);
+        const agy5h = emptyRoll(), agy24h = emptyRoll(), agy7d = emptyRoll();
+        const agyModels = new Map();
+        let agyLastMs = 0;
+        for (const f of agyFiles.slice(0, 50)) {
+            let txt = "";
+            try {
+                txt = readTail(f.full, f.size);
+            }
+            catch {
+                continue;
+            }
+            for (const line of txt.split(/\r?\n/)) {
+                if (!line || !line.includes('"output_tokens"'))
+                    continue;
+                try {
+                    const obj = JSON.parse(line);
+                    const unc = Number(obj.input_tokens) || 0;
+                    const ca = Number(obj.cache_read_tokens) || 0;
+                    const out = Number(obj.output_tokens) || 0;
+                    if (unc === 0 && ca === 0 && out === 0)
+                        continue;
+                    const ts = obj.created_at ? Date.parse(obj.created_at) : f.mtimeMs;
+                    if (Number.isFinite(ts) && ts > agyLastMs)
+                        agyLastMs = ts;
+                    const model = obj.model || "gemini";
+                    const age = nowMs - ts;
+                    const delta = { input: unc, cached: ca, output: out, reasoning: 0, costUsd: (unc * 1.25 + ca * 0.125 + out * 10) / 1e6 };
+                    if (age <= MS_7D) {
+                        addRoll(agy7d, delta);
+                        const cm = agyModels.get(model) || { totalTokens: 0, outputTokens: 0, turnsCount: 0 };
+                        cm.totalTokens += unc + ca + out;
+                        cm.outputTokens += out;
+                        cm.turnsCount += 1;
+                        agyModels.set(model, cm);
+                    }
+                    if (age <= MS_24H)
+                        addRoll(agy24h, delta);
+                    if (age <= MS_5H)
+                        addRoll(agy5h, delta);
+                }
+                catch { /* ignore */ }
+            }
+        }
+        const hitPct = (r) => (r.inputTokens + r.cachedTokens > 0 ? Math.round((r.cachedTokens / (r.inputTokens + r.cachedTokens)) * 100) : 0);
+        return {
+            probedAt: new Date(nowMs).toISOString(),
+            executionTarget: "member_bridge",
+            bridgeMachineName: os.hostname(),
+            providers: [
+                {
+                    provider: "claude",
+                    label: "Claude Code",
+                    available: fs.existsSync(claudeRoot) || fs.existsSync(claudeJson),
+                    planLabel: claudePlan,
+                    creditsBalance: null,
+                    quotaWindows: [{
+                            label: "5 小时活跃负载 (本地遥测)",
+                            usedPercent: claude5h.outputTokens > 0 ? Math.min(95, Math.max(1, Math.round((claude5h.outputTokens / 450000) * 100))) : 0,
+                            resetsAt: claude5h.turnsCount > 0 ? new Date(nowMs + MS_5H).toISOString() : null,
+                            windowMinutes: 300,
+                            exactFromProvider: false,
+                        }],
+                    cacheHitPercent: hitPct(claude7d),
+                    window5h: claude5h,
+                    today24h: claude24h,
+                    week7d: claude7d,
+                    topModels: topModelsFrom(claudeModels),
+                    lastActiveAt: claudeLastMs > 0 ? new Date(claudeLastMs).toISOString() : null,
+                },
+                {
+                    provider: "codex",
+                    label: "OpenAI Codex",
+                    available: fs.existsSync(path.join(homeDir, ".codex")),
+                    planLabel: codexPlan,
+                    creditsBalance: codexCredits,
+                    quotaWindows: codexQuotas,
+                    cacheHitPercent: hitPct(codex7d),
+                    window5h: codex5h,
+                    today24h: codex24h,
+                    week7d: codex7d,
+                    topModels: topModelsFrom(codexModels),
+                    lastActiveAt: codexLastMs > 0 ? new Date(codexLastMs).toISOString() : null,
+                },
+                {
+                    provider: "agy",
+                    label: "Antigravity / Gemini (agy)",
+                    available: agyAvail,
+                    planLabel: agyFiles.length > 0 ? "Google Antigravity" : null,
+                    creditsBalance: null,
+                    quotaWindows: [{
+                            label: "5 小时活跃负载 (本地遥测)",
+                            usedPercent: agy5h.outputTokens > 0 ? Math.min(95, Math.max(1, Math.round((agy5h.outputTokens / 1200000) * 100))) : 0,
+                            resetsAt: agy5h.turnsCount > 0 ? new Date(nowMs + MS_5H).toISOString() : null,
+                            windowMinutes: 300,
+                            exactFromProvider: false,
+                        }],
+                    cacheHitPercent: hitPct(agy7d),
+                    window5h: agy5h,
+                    today24h: agy24h,
+                    week7d: agy7d,
+                    topModels: topModelsFrom(agyModels),
+                    lastActiveAt: agyLastMs > 0 ? new Date(agyLastMs).toISOString() : null,
+                },
+            ],
+        };
+    }
     return {
         dispatch(method, params) {
             if (method === "env.status")
                 return handleEnvStatus();
             if (method === "env.syncSkills")
                 return handleEnvSyncSkills(params || {});
+            if (method === "env.usageQuota")
+                return handleEnvUsageQuota(params || {});
             if (method === "fs.browse")
                 return handleFsBrowse(params || {});
+            if (method === "project.onboard")
+                return handleProjectOnboard(params || {});
+            if (method === "ide.open")
+                return handleIdeOpen(params || {});
             if (method === "files.tree")
                 return handleTree(params || {});
             if (method === "kb.list")
@@ -1679,10 +3279,28 @@ function createLocalFileHandlers(projectDir, projectId, options = {}) {
                 return handleGitDiff(params || {});
             if (method === "git.merge")
                 return handleGitMerge(params || {});
+            if (method === "git.fileAction")
+                return handleGitFileAction(params || {});
+            if (method === "git.commit")
+                return handleGitCommit(params || {});
+            if (method === "git.checkpoints.list")
+                return handleGitCheckpointsList(params || {});
+            if (method === "git.checkpoints.create")
+                return handleGitCheckpointCreate(params || {});
+            if (method === "git.checkpoints.restore")
+                return handleGitCheckpointRestore(params || {});
+            if (method === "git.pushBranch")
+                return handleGitPushBranch(params || {});
+            if (method === "git.worktrees.list")
+                return handleGitWorktreesList(params || {});
+            if (method === "git.worktrees.prune")
+                return handleGitWorktreesPrune(params || {});
             if (method === "git.clone")
                 return handleGitClone(params || {});
             if (method === "git.pull")
                 return handleGitPull(params || {});
+            if (method === "attachment.save")
+                return handleAttachmentSave(params || {});
             if (method === "runner.spawn")
                 return handleRunnerSpawn(params || {});
             if (method === "runner.logs")
@@ -1790,8 +3408,9 @@ function getPersonalBridgeStatus() {
         logFile: getBridgeLogPath(),
     };
 }
-function setupBridgeDaemonLogRedirect() {
-    const logFile = process.env.OSPEC_DAEMON_LOG_FILE && process.env.OSPEC_DAEMON_LOG_FILE.trim();
+function setupBridgeDaemonLogRedirect(explicitLogFile) {
+    const logFile = (explicitLogFile && explicitLogFile.trim()) ||
+        (process.env.OSPEC_DAEMON_LOG_FILE && process.env.OSPEC_DAEMON_LOG_FILE.trim());
     if (!logFile)
         return;
     try {
@@ -1835,7 +3454,253 @@ function setupBridgeDaemonLogRedirect() {
         writeLog(`[${new Date().toISOString()}] [bridge:unhandledRejection] ${String(reason)}\n`);
     });
 }
-function stopPersonalBridgeDaemon() {
+function isAutomatedTestEnv() {
+    return Boolean(process.env.VITEST ||
+        process.env.NODE_TEST_CONTEXT ||
+        String(process.env.CODEX_HOME || "").includes("ospec-release-smoke"));
+}
+function resolveStableNodeBinary() {
+    if (process.platform === "win32") {
+        const candidates = [
+            process.env.ProgramFiles ? path.join(process.env.ProgramFiles, "nodejs", "node.exe") : "",
+            "C:\\Program Files\\nodejs\\node.exe",
+        ].filter(Boolean);
+        for (const c of candidates) {
+            try {
+                if (fs.existsSync(c) && fs.statSync(c).isFile())
+                    return c;
+            }
+            catch {
+                // ignore
+            }
+        }
+    }
+    return process.execPath;
+}
+function getWinAutostartVbsPath() {
+    return path.join(path.dirname(getCredentialsPath()), "autostart-bridge.vbs");
+}
+function getMacLaunchAgentPlistPath() {
+    return path.join(os.homedir(), "Library", "LaunchAgents", "com.ospec.bridge.plist");
+}
+function getLinuxSystemdUserUnitPath() {
+    return path.join(os.homedir(), ".config", "systemd", "user", "ospec-bridge.service");
+}
+function installBridgeOsAutostart(nodeBin, workerArgs, logPath) {
+    if (isAutomatedTestEnv())
+        return null;
+    try {
+        if (process.platform === "win32") {
+            const vbsPath = getWinAutostartVbsPath();
+            fs.mkdirSync(path.dirname(vbsPath), { recursive: true });
+            const vbsEscape = (s) => `""${String(s).replace(/"/g, '""')}""`;
+            const innerCmd = [nodeBin, ...workerArgs].map(vbsEscape).join(" ");
+            const vbsContent = [
+                "On Error Resume Next",
+                'Set WshShell = CreateObject("WScript.Shell")',
+                `WshShell.CurrentDirectory = "${os.homedir().replace(/"/g, '""')}"`,
+                `WshShell.Run "${innerCmd}", 0, False`,
+                "",
+            ].join("\r\n");
+            fs.writeFileSync(vbsPath, vbsContent, "utf8");
+            execFileSync("reg", [
+                "add",
+                "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+                "/v",
+                "OspecPersonalBridge",
+                "/t",
+                "REG_SZ",
+                "/d",
+                `wscript.exe //B //Nologo "${vbsPath}"`,
+                "/f",
+            ], { stdio: "ignore", timeout: 4000, windowsHide: true });
+            return "windows-hkcu-run";
+        }
+        if (process.platform === "darwin") {
+            const plistPath = getMacLaunchAgentPlistPath();
+            fs.mkdirSync(path.dirname(plistPath), { recursive: true });
+            const xmlEsc = (s) => String(s)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+            const argsXml = [nodeBin, ...workerArgs]
+                .map((a) => `      <string>${xmlEsc(a)}</string>`)
+                .join("\n");
+            const plist = [
+                '<?xml version="1.0" encoding="UTF-8"?>',
+                '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+                '<plist version="1.0">',
+                "<dict>",
+                "  <key>Label</key>",
+                "  <string>com.ospec.bridge</string>",
+                "  <key>ProgramArguments</key>",
+                "  <array>",
+                argsXml,
+                "  </array>",
+                "  <key>WorkingDirectory</key>",
+                `  <string>${xmlEsc(os.homedir())}</string>`,
+                "  <key>RunAtLoad</key>",
+                "  <true/>",
+                "  <key>KeepAlive</key>",
+                "  <true/>",
+                "  <key>StandardOutPath</key>",
+                `  <string>${xmlEsc(logPath)}</string>`,
+                "  <key>StandardErrorPath</key>",
+                `  <string>${xmlEsc(logPath)}</string>`,
+                "</dict>",
+                "</plist>",
+                "",
+            ].join("\n");
+            fs.writeFileSync(plistPath, plist, "utf8");
+            try {
+                execFileSync("launchctl", ["unload", plistPath], { stdio: "ignore", timeout: 3000 });
+            }
+            catch { /* ignore */ }
+            try {
+                execFileSync("launchctl", ["load", "-w", plistPath], { stdio: "ignore", timeout: 4000 });
+                return "macos-launchagent-active";
+            }
+            catch {
+                return "macos-launchagent-file";
+            }
+        }
+        if (process.platform === "linux") {
+            const unitPath = getLinuxSystemdUserUnitPath();
+            fs.mkdirSync(path.dirname(unitPath), { recursive: true });
+            const systemdQuote = (s) => `"${String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+            const execStart = [nodeBin, ...workerArgs].map(systemdQuote).join(" ");
+            const unit = [
+                "[Unit]",
+                "Description=Ospec Personal Workstation Bridge Daemon",
+                "After=network-online.target",
+                "",
+                "[Service]",
+                "Type=simple",
+                `WorkingDirectory=${os.homedir()}`,
+                `Environment="OSPEC_DAEMON_LOG_FILE=${logPath}"`,
+                `ExecStart=${execStart}`,
+                "Restart=always",
+                "RestartSec=5",
+                "",
+                "[Install]",
+                "WantedBy=default.target",
+                "",
+            ].join("\n");
+            fs.writeFileSync(unitPath, unit, "utf8");
+            try {
+                execFileSync("systemctl", ["--user", "daemon-reload"], { stdio: "ignore", timeout: 4000 });
+                execFileSync("systemctl", ["--user", "enable", "--now", "ospec-bridge.service"], {
+                    stdio: "ignore",
+                    timeout: 5000,
+                });
+                return "linux-systemd-user-active";
+            }
+            catch {
+                return "linux-systemd-user-file";
+            }
+        }
+    }
+    catch {
+        // best-effort autostart registration
+    }
+    return null;
+}
+function removeBridgeOsAutostart() {
+    if (isAutomatedTestEnv())
+        return;
+    try {
+        if (process.platform === "win32") {
+            try {
+                execFileSync("reg", ["delete", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", "OspecPersonalBridge", "/f"], { stdio: "ignore", timeout: 4000, windowsHide: true });
+            }
+            catch { /* ignore if not present */ }
+            const vbsPath = getWinAutostartVbsPath();
+            if (fs.existsSync(vbsPath)) {
+                try {
+                    fs.unlinkSync(vbsPath);
+                }
+                catch { /* ignore */ }
+            }
+            return;
+        }
+        if (process.platform === "darwin") {
+            const plistPath = getMacLaunchAgentPlistPath();
+            if (fs.existsSync(plistPath)) {
+                try {
+                    execFileSync("launchctl", ["unload", "-w", plistPath], { stdio: "ignore", timeout: 4000 });
+                }
+                catch { /* ignore */ }
+                try {
+                    fs.unlinkSync(plistPath);
+                }
+                catch { /* ignore */ }
+            }
+            return;
+        }
+        if (process.platform === "linux") {
+            const unitPath = getLinuxSystemdUserUnitPath();
+            try {
+                execFileSync("systemctl", ["--user", "disable", "--now", "ospec-bridge.service"], {
+                    stdio: "ignore",
+                    timeout: 4000,
+                });
+            }
+            catch { /* ignore */ }
+            if (fs.existsSync(unitPath)) {
+                try {
+                    fs.unlinkSync(unitPath);
+                }
+                catch { /* ignore */ }
+            }
+        }
+    }
+    catch {
+        // best-effort cleanup
+    }
+}
+/**
+ * Spawns the background bridge worker completely outside any parent AI client's Windows Job Object
+ * (`KILL_ON_JOB_CLOSE` in T3 Code / Claude Code / Codex / Cursor) via WMI `Win32_Process.Create`
+ * (`ShowWindow = 0` invisible), falling back cleanly to detached `spawn`.
+ */
+function spawnDetachedBreakawayBridgeWorker(nodeBin, workerArgs, logPath) {
+    if (process.platform === "win32" && !isAutomatedTestEnv()) {
+        try {
+            const psQuote = (s) => `'${String(s).replace(/'/g, "''")}'`;
+            const cmdQuote = (s) => `"${String(s).replace(/"/g, '\\"')}"`;
+            const fullCmdLine = [nodeBin, ...workerArgs].map(cmdQuote).join(" ");
+            const psScript = [
+                "$ErrorActionPreference = 'Stop'",
+                "$si = New-CimInstance -ClientOnly -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 }",
+                `$res = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ${psQuote(fullCmdLine)}; CurrentDirectory = ${psQuote(os.homedir())}; ProcessStartupInformation = $si }`,
+                "if ($res.ReturnValue -eq 0 -and $res.ProcessId) { Write-Output $res.ProcessId } else { exit 1 }",
+            ].join("; ");
+            const encoded = Buffer.from(psScript, "utf16le").toString("base64");
+            const out = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", encoded], { encoding: "utf8", timeout: 8000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).trim();
+            const wmiPid = Number.parseInt(out, 10);
+            if (Number.isInteger(wmiPid) && wmiPid > 0) {
+                return wmiPid;
+            }
+        }
+        catch {
+            // fall back to standard detached spawn below
+        }
+    }
+    const child = spawn(nodeBin, workerArgs, {
+        cwd: os.homedir(),
+        detached: true,
+        windowsHide: true,
+        stdio: "ignore",
+        env: { ...process.env, OSPEC_DAEMON_LOG_FILE: logPath },
+    });
+    child.unref();
+    return child.pid || null;
+}
+function stopPersonalBridgeDaemon(options) {
+    if (!options?.keepAutostart) {
+        removeBridgeOsAutostart();
+    }
     const state = readBridgeState();
     if (state.pid && isPidAlive(state.pid)) {
         try {
@@ -1858,49 +3723,66 @@ function stopPersonalBridgeDaemon() {
             catch { /* ignore */ }
         }
     }
-    writeBridgeState({ ...state, running: false, pid: null, stoppedAt: new Date().toISOString() });
+    writeBridgeState({ ...state, running: false, pid: null, autostart: options?.keepAutostart ? state.autostart : null, stoppedAt: new Date().toISOString() });
     return { stopped: true, previousPid: state.pid || null };
 }
 function ensurePersonalBridgeDaemon({ workbenchUrl, allowRunner = true }) {
     const current = readBridgeState();
     const normalizedUrl = String(workbenchUrl || "").replace(/\/+$/, "");
+    const cliEntry = path.resolve(__dirname, "..", "cli.js");
+    const logPath = getBridgeLogPath();
+    fs.mkdirSync(path.dirname(logPath), { recursive: true });
+    const nodeBin = resolveStableNodeBinary();
+    const workerArgs = [cliEntry, "bridge", "--daemon-worker", "--url", normalizedUrl, "--log-file", logPath];
+    if (allowRunner) {
+        workerArgs.push("--allow-runner");
+    }
     if (current.pid &&
         isPidAlive(current.pid) &&
         current.workbenchUrl === normalizedUrl &&
         Boolean(current.allowRunner) === Boolean(allowRunner)) {
+        if (!current.autostart) {
+            const autostart = installBridgeOsAutostart(nodeBin, workerArgs, logPath);
+            if (autostart) {
+                writeBridgeState({ ...current, autostart });
+            }
+        }
         return {
             running: true,
             reused: true,
             pid: current.pid,
             workbenchUrl: normalizedUrl,
-            logFile: getBridgeLogPath(),
+            autostart: current.autostart || null,
+            logFile: logPath,
         };
     }
     if (current.pid && isPidAlive(current.pid)) {
-        stopPersonalBridgeDaemon();
+        stopPersonalBridgeDaemon({ keepAutostart: true });
     }
-    const cliEntry = path.resolve(__dirname, "..", "cli.js");
-    const logPath = getBridgeLogPath();
-    fs.mkdirSync(path.dirname(logPath), { recursive: true });
-    const workerArgs = [cliEntry, "bridge", "--daemon-worker", "--url", normalizedUrl];
-    if (allowRunner) {
-        workerArgs.push("--allow-runner");
+    const autostartMode = installBridgeOsAutostart(nodeBin, workerArgs, logPath);
+    // If macOS launchctl or Linux systemd --user already launched the worker directly, wait briefly for it to write its PID
+    let workerPid = null;
+    if (autostartMode === "macos-launchagent-active" || autostartMode === "linux-systemd-user-active") {
+        for (let i = 0; i < 12; i += 1) {
+            const refreshed = readBridgeState();
+            if (refreshed.pid && isPidAlive(refreshed.pid) && refreshed.workbenchUrl === normalizedUrl) {
+                workerPid = refreshed.pid;
+                break;
+            }
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 80);
+        }
     }
-    const child = spawn(process.execPath, workerArgs, {
-        cwd: os.homedir(),
-        detached: true,
-        windowsHide: true,
-        stdio: "ignore",
-        env: { ...process.env, OSPEC_DAEMON_LOG_FILE: logPath },
-    });
-    child.unref();
+    if (!workerPid) {
+        workerPid = spawnDetachedBreakawayBridgeWorker(nodeBin, workerArgs, logPath);
+    }
     const nextState = {
         running: true,
-        pid: child.pid,
+        pid: workerPid,
         workbenchUrl: normalizedUrl,
         machineName: os.hostname(),
         platform: getPlatformDisplayName(),
         allowRunner: Boolean(allowRunner),
+        autostart: autostartMode,
         startedAt: new Date().toISOString(),
         logFile: logPath,
     };
@@ -1973,6 +3855,7 @@ class BridgeCommand extends BaseCommand {
         let explicitPath = false;
         let allowRunner = !args.includes("--read-only") && (args.includes("--allow-runner") || sub === "start" || sub === "up" || args.includes("--daemon") || args.includes("--daemon-worker"));
         let explicitUrl;
+        let explicitLogFile;
         for (let i = 0; i < args.length; i += 1) {
             if (args[i] === "--path" && args[i + 1]) {
                 projectDir = path.resolve(expandTildePath(args[i + 1]));
@@ -1981,6 +3864,10 @@ class BridgeCommand extends BaseCommand {
             }
             else if (args[i] === "--url" && args[i + 1]) {
                 explicitUrl = args[i + 1];
+                i += 1;
+            }
+            else if (args[i] === "--log-file" && args[i + 1]) {
+                explicitLogFile = path.resolve(expandTildePath(args[i + 1]));
                 i += 1;
             }
             else if (args[i] === "--allow-runner") {
@@ -2013,8 +3900,20 @@ class BridgeCommand extends BaseCommand {
         const effectiveProjectId = explicitPath && auth.projectId ? auth.projectId : (args.includes("--daemon-worker") ? "*" : (auth.projectId || "*"));
         const effectiveDir = effectiveProjectId === "*" ? os.homedir() : projectDir;
         if (args.includes("--daemon-worker")) {
-            setupBridgeDaemonLogRedirect();
-            console.log(`[${new Date().toISOString()}] [bridge] Personal workstation daemon online (PID ${process.pid} · ${os.hostname()} · ${getPlatformDisplayName()}) -> ${auth.workbenchUrl}`);
+            setupBridgeDaemonLogRedirect(explicitLogFile || getBridgeLogPath());
+            const prev = readBridgeState();
+            writeBridgeState({
+                ...prev,
+                running: true,
+                pid: process.pid,
+                workbenchUrl: auth.workbenchUrl.replace(/\/+$/, ""),
+                machineName: os.hostname(),
+                platform: getPlatformDisplayName(),
+                allowRunner: Boolean(allowRunner),
+                startedAt: new Date().toISOString(),
+                logFile: explicitLogFile || getBridgeLogPath(),
+            });
+            console.log(`\n[${new Date().toISOString()}] [bridge] Personal workstation daemon online (PID ${process.pid} · ${os.hostname()} · ${getPlatformDisplayName()}) -> ${auth.workbenchUrl}`);
         }
         else {
             this.info(`正在将你的开发机 (${os.hostname()} · ${getPlatformDisplayName()}) 桥接到工作台 ${auth.workbenchUrl} (${allowRunner ? "已授权调用本机 AI CLI" : "只读安全模式"}) ...`);

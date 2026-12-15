@@ -1,0 +1,64 @@
+appId: ai.ospec.desktop
+productName: Ospec
+copyright: Copyright © 2026 Ospec
+asar: true
+directories:
+  output: release
+files:
+  - main.cjs
+  - preload.cjs
+  - package.json
+  - assets/**/*
+extraResources:
+  - from: ../dist/workbench-app
+    to: workbench-app
+  - from: ../dist
+    to: ospec-runtime/dist
+  - from: ../SKILL.md
+    to: ospec-runtime/SKILL.md
+  - from: ../skill.yaml
+    to: ospec-runtime/skill.yaml
+  - from: ../agents
+    to: ospec-runtime/agents
+  - from: ../assets
+    to: ospec-runtime/assets
+mac:
+  icon: assets/icon.png
+  category: public.app-category.developer-tools
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: entitlements.mac.plist
+  entitlementsInherit: entitlements.mac.plist
+  darkModeSupport: true
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+dmg:
+  sign: false
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
+win:
+  icon: assets/icon.ico
+  target:
+    - nsis
+    - portable
+linux:
+  icon: assets/icon.png
+  executableName: ospec-desktop
+  category: Development
+  synopsis: Ospec 4.0 Visual AI Collaboration IDE & Team Workstation Bridge
+  target:
+    - AppImage
+    - deb
+    - tar.gz

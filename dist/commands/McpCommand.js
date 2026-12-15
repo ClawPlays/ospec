@@ -260,7 +260,7 @@ class McpCommand {
                 const target = resolveDynamicTarget(dir);
                 const online = await ensureWorkbenchReachable(target);
                 return formatTextResult({
-                    ospecVersion: "3.0.0",
+                    ospecVersion: "4.0.0",
                     projectDir: dir,
                     workbenchUrl: target.workbenchUrl,
                     online,
@@ -384,7 +384,7 @@ class McpCommand {
                         result: {
                             protocolVersion: msg.params?.protocolVersion || "2025-03-26",
                             capabilities: { tools: {} },
-                            serverInfo: { name: "ospec-auto-mcp", version: "3.0.0" },
+                            serverInfo: { name: "ospec-auto-mcp", version: "4.0.0" },
                             instructions: `Ospec 自动直连 MCP（当前目标: ${target.workbenchUrl}，状态: ${online ? "在线" : "离线/待连接"}）。规划任务请遵循 L1(主模块)→L2(功能子单)→L3(原子可执行坑位+验收标准+fileRefs) 三级拆单与 DAG 依赖规范，支持 task_create_plan 传入 key/parentKey/dependsOnKeys 或 specMarkdown 单次原子建树；执行任务优先用 task_claim_next 从开放抢单池按优先级(P0>P1>P2)接单锁单。`,
                         },
                     });

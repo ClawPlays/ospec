@@ -13,7 +13,7 @@ class InitCommand extends BaseCommand_1.BaseCommand {
     async execute(rootDir, input = {}) {
         try {
             const targetDir = path.resolve(rootDir || process.cwd());
-            this.logger.info(`Initializing Ospec 3.0 project at ${targetDir}`);
+            this.logger.info(`Initializing Ospec 4.0 project at ${targetDir}`);
             fs.mkdirSync(targetDir, { recursive: true });
             const ospecDir = path.join(targetDir, ".ospec");
             fs.mkdirSync(ospecDir, { recursive: true });
@@ -60,7 +60,7 @@ class InitCommand extends BaseCommand_1.BaseCommand {
                 createdFiles.push(bootRes.index.indexPath);
             }
             const skillResult = await this.syncInstalledSkills();
-            this.success(`Ospec 3.0 project initialized at ${targetDir}`);
+            this.success(`Ospec 4.0 project initialized at ${targetDir}`);
             this.info(`  4-Layer KB: ${createdFiles.join(", ")} (coverage ${bootRes.coverageAfter}%)`);
             this.info(`  Codex skills: ${this.formatManagedSkills(skillResult.codex)}`);
             if (skillResult.claude.length > 0) {

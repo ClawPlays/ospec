@@ -156,6 +156,7 @@ async function main() {
     assertContains(sdkKeys, 'WorkbenchCommand', 'SDK WorkbenchCommand export');
     assertContains(sdkKeys, 'BridgeCommand', 'SDK BridgeCommand export');
     assertContains(sdkKeys, 'KbCommand', 'SDK KbCommand export');
+    assertContains(sdkKeys, 'DesktopCommand', 'SDK DesktopCommand export');
 
     output = runNpm(['pack', '--dry-run']);
     assertContains(output, 'SKILL.md', 'npm pack contents');
@@ -165,10 +166,15 @@ async function main() {
     assertNotContains(output, 'TaskGraphExecutionService', 'npm pack excludes 2.x services');
     assertNotContains(output, 'ospec-goal', 'npm pack excludes 2.x skills');
 
-    // 3. Help contracts across all 3.0 subcommands
-    for (const topic of ['init', 'connect', 'clone', 'plan', 'work', 'kb', 'mcp', 'bridge', 'server', 'skill', 'status']) {
+    // 3. Help contracts across all 4.0 subcommands
+    for (const topic of ['desktop', 'init', 'connect', 'clone', 'plan', 'work', 'kb', 'mcp', 'bridge', 'server', 'skill', 'status']) {
       output = run('node', [cliPath, topic, '--help']);
       assertContains(output, 'ospec', `${topic} help`);
+    }
+
+    const desktopStatus = runJson('node', [cliPath, 'desktop', 'status', '--json']);
+    if (desktopStatus.version !== '4.0.0') {
+      throw new Error(`Expected ospec desktop status version=4.0.0, got ${desktopStatus.version}`);
     }
 
     // 4. Multi-harness global skill install, check & status (--all + explicit dir)
@@ -224,7 +230,7 @@ async function main() {
       '--tech-stack',
       'node,typescript',
     ]);
-    assertContains(output, 'Ospec 3.0 project initialized', 'init output');
+    assertContains(output, 'Ospec 4.0 project initialized', 'init output');
     if (!(await pathExists(path.join(projectDir, '.ospec', 'project.json')))) {
       throw new Error('Expected .ospec/project.json after ospec init');
     }
@@ -323,7 +329,7 @@ async function main() {
       startedPort = null;
     }
 
-    console.log('[release:smoke] all pure Ospec 3.0 smoke checks passed!');
+    console.log('[release:smoke] all pure Ospec 4.0 smoke checks passed!');
   } finally {
     if (startedPort !== null) {
       try {

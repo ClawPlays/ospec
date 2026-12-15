@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.KbCommand = exports.BridgeCommand = exports.McpCommand = exports.ServerCommand = exports.WorkbenchCommand = exports.SkillCommand = exports.InitCommand = exports.BaseCommand = void 0;
+exports.DesktopCommand = exports.KbCommand = exports.BridgeCommand = exports.McpCommand = exports.ServerCommand = exports.WorkbenchCommand = exports.SkillCommand = exports.InitCommand = exports.BaseCommand = void 0;
 const BaseCommand_1 = require("./BaseCommand");
 Object.defineProperty(exports, "BaseCommand", { enumerable: true, get: () => BaseCommand_1.BaseCommand });
 const InitCommand_1 = require("./InitCommand");
@@ -17,3 +17,5 @@ const BridgeCommand_1 = require("./BridgeCommand");
 Object.defineProperty(exports, "BridgeCommand", { enumerable: true, get: () => BridgeCommand_1.BridgeCommand });
 const KbCommand_1 = require("./KbCommand");
 Object.defineProperty(exports, "KbCommand", { enumerable: true, get: () => KbCommand_1.KbCommand });
+const DesktopCommand_1 = require("./DesktopCommand");
+Object.defineProperty(exports, "DesktopCommand", { enumerable: true, get: () => DesktopCommand_1.DesktopCommand });

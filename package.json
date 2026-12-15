@@ -1,19 +1,17 @@
 {
   "name": "@clawplays/ospec-cli",
-  "version": "3.0.0",
-  "description": "Ospec CLI & Local-First AI Collaboration Workbench: Spec-to-DAG wave orchestration, zero-API-key local CLI runner, multi-developer RBAC, and 4-layer living project knowledge.",
+  "version": "4.0.0",
+  "description": "Ospec 4.0 Desktop Client, CLI & Visual AI Collaboration IDE: 3-column infinite DAG canvas, zero-command folder onboarding, right AI command & live terminal dock, mid-run steering, live AB split preview, zero-API-key local CLI runner, and 4-layer living KB.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
     "ospec": "dist/cli.js"
   },
-  "engines": {
-    "node": ">=18.0.0"
-  },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
+    "index:rebuild": "node dist/tools/build-index.js",
     "postinstall": "node scripts/postinstall.js",
     "prepack": "node scripts/strip-sourcemap-refs.js",
     "release:check": "npm pack --dry-run",
@@ -28,10 +26,9 @@
     "ospec-cli",
     "spec-driven development",
     "sdd",
-    "ai workbench",
+    "document-driven development",
     "ai coding agents",
-    "dag orchestration",
-    "mcp"
+    "cli workflows"
   ],
   "author": "clawplays <ai@clawplays.com>",
   "repository": {
@@ -44,9 +41,19 @@
   },
   "files": [
     "dist/**",
+    "desktop/main.cjs",
+    "desktop/preload.cjs",
+    "desktop/package.json",
+    "desktop/electron-builder.yml",
+    "desktop/entitlements.mac.plist",
+    "mobile/package.json",
+    "mobile/capacitor.config.ts",
+    "mobile/ios-info-plist.patch.plist",
+    "mobile/README.md",
     "assets/**",
     "agents/openai.yaml",
     "scripts/postinstall.js",
+    ".ospec/templates/hooks/**",
     "SKILL.md",
     "skill.yaml",
     "README.md",
@@ -55,6 +62,7 @@
   "license": "MIT",
   "devDependencies": {
     "@biomejs/biome": "^2.4.10",
+    "@types/js-yaml": "^4.0.9",
     "@types/node": "^20.19.37",
     "typescript": "5.9.3",
     "vitest": "^4.1.10"

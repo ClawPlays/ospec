@@ -2,7 +2,7 @@
 
 [English](usage.md) | **中文**
 
-Ospec 3.0 提供 **可视化协同工作台命令组（`init / connect / bind / clone / server / bridge / plan / work / kb / mcp / skill / status`）**，并与 **单仓经典规范命令组（`change / goal / verify / finalize`）** 完全兼容。以下所有命令与参数均经过真实多模块项目端到端实测校验。
+Ospec 4.0 提供 **桌面客户端与可视化协同工作台命令组（`desktop / init / connect / bind / clone / server / bridge / plan / work / kb / mcp / skill / status`）**，并与 **单仓经典规范命令组（`change / goal / verify / finalize`）** 完全兼容。以下所有命令与参数均经过真实多模块项目端到端实测校验。
 
 ---
 
@@ -11,7 +11,7 @@ Ospec 3.0 提供 **可视化协同工作台命令组（`init / connect / bind / 
 ### 1. 新项目初始化（`ospec init`）
 
 ```bash
-# 初始化 Ospec 3.0 四层活知识库（.ospec/project.json + L0 rules/architecture/routing + L2 模块扫描 + L1 活目录索引）
+# 初始化 Ospec 4.0 四层活知识库（.ospec/project.json + L0 rules/architecture/routing + L2 模块扫描 + L1 活目录索引）
 ospec init [dir] [--name "<项目名>"] [--industry <game|saas|erp|miniapp>] [--summary "<目标简述>"] [--workbench <url>]
 
 # 如需初始化旧版 2.x 完整协议壳（.skillrc + changes/active + SKILL.index.json）：
@@ -49,10 +49,15 @@ ospec status [dir] [--json]
 
 ---
 
-## 二、工作台服务与个人开发机桥接（`ospec server` / `ospec bridge`）
+## 二、原生桌面客户端、工作台服务与个人开发机桥接（`ospec desktop` / `ospec server` / `ospec bridge`）
 
 ```bash
-# 独立常驻后台守护进程管理（基于预打包 dist/workbench-app/server.mjs，需 Node.js >= 22.5）：
+# 1. 启动 Ospec 4.0 原生桌面客户端（支持 Windows / macOS Apple Silicon & Intel / Linux，支持单机或云端中转双模）：
+ospec desktop
+ospec desktop status [--json]
+ospec desktop config [--mode local|cloud] [--cloud-url https://ospec.your-team.com]
+
+# 2. 独立常驻后台守护进程管理（基于预打包 dist/workbench-app/server.mjs，需 Node.js >= 22.5）：
 ospec server start [--port 3456] [--db <sqlite-path>]
 ospec server status [--port 3456] [--json]
 ospec server logs [--lines 40]
@@ -147,11 +152,11 @@ ospec work handoff <任务编号或ID> [--out .ospec/handoff.md] [--json]
 
 ---
 
-## 六、零配置混合 MCP 代理（`ospec mcp` · 内置 23 项工具）
+## 六、零配置 Ospec 4.0 MCP 服务（`ospec mcp` · 全闭环协同工具集）
 
-在任意支持 MCP 的客户端配置 `{"command": "ospec", "args": ["mcp"]}` 即可免 Token 使用全部 **23 项混合 MCP 工具**：
+在任意支持 MCP 的客户端配置 `{"command": "ospec", "args": ["mcp"]}`（自动读取 `~/.ospec/credentials.json`，免配环境变量与 API Key）即可使用完整的 **Ospec 4.0 混合 MCP 工具集**：
 - **本地直通工具（7 项）**：`ospec_status`、`ospec_connect`、`ospec_kb_list`、`ospec_kb_read`、`ospec_kb_write`、`ospec_kb_locate`、`ospec_usage_sync`。
-- **工作台协同工具（16 项）**：`project_list`、`project_brief`、`project_bind_or_create`、`stage_create`、`task_create_plan`、`task_list`、`task_claim`、`task_claim_next`、`task_get_packet`、`task_heartbeat`、`task_submit`、`task_release`、`task_report_blocker`、`knowledge_search`、`knowledge_locate`、`knowledge_get`、`doc_propose`。
+- **工作台 4.0 全闭环工具（22 项）**：`project_list`、`project_brief`、`project_bind_or_create`、`stage_create`、`task_create_plan`、`task_list`、`task_claim`、`task_claim_next`、`task_get_packet`、`task_heartbeat`、`task_submit`、`task_release`、`task_report_blocker`、`task_evaluate`、`collision_radar`、`knowledge_search`、`knowledge_locate`、`knowledge_get`、`knowledge_bootstrap`、`knowledge_migrate`、`knowledge_audit`、`workflow_quick_change`、`workflow_archive_closeout`、`doc_propose`。
 
 ---
 

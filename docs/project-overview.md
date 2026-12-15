@@ -8,13 +8,13 @@
 
 1. **4-Layer Progressive Living Knowledge Base (`L0 Always → L1 Living Index → L2 Path-Bound Slices → L3 Sleeping Archive`)**: Bootstraps zero-KB brownfield repos in 1 second (`ospec kb init` → 100% module coverage), non-destructively migrates 10 external AI workflows (`ospec kb migrate`), cuts prompt overhead by **90%+** via `#Lstart-Lend` slice retrieval, and enforces code-to-doc sync via **`Docs Obligations`**.
 2. **`Change × Goal` Dual-Track & Zero-Copy Worktree Engine**: Lightweight fixes run through `ospec plan change`; multi-module milestones compile from Spec Markdown (`ospec plan spec`) into stages, `L1 → L2 → L3` WBS trees, topological execution waves, and CPM critical paths running inside isolated Git Worktrees with zero-copy `node_modules` sharing.
-3. **Pre-Bundled Visual Web Workbench (`dist/workbench-app/`)**: Features a **2D Infinite Canvas DAG**, bounded high-scale Kanban/Tree/Gate views, zero-clone remote Git browsing, live **File Collision Radar**, line-level Git Diff rework with **1-click Review-to-Rule promotion**, decoupled **Independent Evaluator**, **`@-handoff`** packets, 4 `v4.0` SDLC templates, 6 desktop skins, and 4-tier RBAC.
+3. **Cross-Platform Desktop Client & Mobile App Workbench (`ospec desktop` / `dist/workbench-app/` / `mobile/`)**: Delivers **T3-style multi-thread parallel dialogs with 2–6 pane split grids**, cross-project full-text thread search & 1-click settle, **true vector 2D Infinite Canvas DAG with Wave Auto-Pilot**, pluggable CLI Agent engines with upstream model sync, T3 4-tier execution sandbox & single-use RAM-only `request_secret` / 6-digit Pairing PINs, structured Diff Review Guides with visual merge-conflict resolution, zero-key Google Flow (Veo 3.1 / Nano Banana) video MCP, and native **Windows / macOS / Linux Desktop + Apple iOS / Android Mobile Apps**.
 
 ---
 
 ## Comparison with Existing Approaches
 
-| Dimension | Doc-Only Spec Tools | Kanban-Only Worktree Tools | **Ospec 3.0 (CLI + 4-Layer KB + Web Workbench)** |
+| Dimension | Doc-Only Spec Tools | Single-Pane / Kanban Tools | **Ospec 4.0 (Desktop + Mobile App + 4-Layer KB + Multi-Thread IDE)** |
 | :--- | :--- | :--- | :--- |
 | **KB Scaling (500+ Docs)** | Full-file reads bloat context | No structured living KB | **L0–L3 `#Lstart-Lend` slice retrieval (~90%+ token savings) + `Docs Obligations`** |
 | **Zero-KB & Workflow Migration** | Manual authoring from scratch | None | **`ospec kb init` (1s code scan → 100% coverage) + `ospec kb migrate` (10 workflows)** |

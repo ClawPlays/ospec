@@ -1,0 +1,28 @@
+#!/bin/sh
+
+# Skip legacy 2.x index hook silently for Ospec 3.0 lean repositories without .ospec/index/config.json
+if [ ! -f ".ospec/index/config.json" ] && [ ! -f ".ospec/tools/build-index-auto.cjs" ] && [ ! -f "build-index-auto.cjs" ]; then
+  exit 0
+fi
+
+OSPEC_BUILD_INDEX_SCRIPT=""
+if command -v ospec >/dev/null 2>&1; then
+  OSPEC_PACKAGED_TOOL="$(ospec index tool-path 2>/dev/null)"
+  if [ -n "$OSPEC_PACKAGED_TOOL" ] && [ -f "$OSPEC_PACKAGED_TOOL" ]; then
+    OSPEC_BUILD_INDEX_SCRIPT="$OSPEC_PACKAGED_TOOL"
+  fi
+fi
+
+if [ -z "$OSPEC_BUILD_INDEX_SCRIPT" ]; then
+  if [ -f ".ospec/tools/build-index-auto.cjs" ]; then
+    OSPEC_BUILD_INDEX_SCRIPT=".ospec/tools/build-index-auto.cjs"
+  elif [ -f "build-index-auto.cjs" ]; then
+    OSPEC_BUILD_INDEX_SCRIPT="build-index-auto.cjs"
+  elif [ -f "build-index-auto.js" ]; then
+    OSPEC_BUILD_INDEX_SCRIPT="build-index-auto.js"
+  else
+    exit 0
+  fi
+fi
+
+node "$OSPEC_BUILD_INDEX_SCRIPT" hook-check pre-commit
