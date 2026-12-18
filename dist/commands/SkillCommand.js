@@ -243,7 +243,7 @@ class SkillCommand extends BaseCommand_1.BaseCommand {
             };
         }
         if (first && !second && first.startsWith("ospec") && !first.includes("/") && !first.includes("\\")) {
-            throw new Error(`Unknown skill name: ${first}. Managed Ospec 4.0 skills: ${exports.MANAGED_SKILLS.join(", ")}`);
+            throw new Error(`Unknown skill name: ${first}. Managed Ospec 4.1 skills: ${exports.MANAGED_SKILLS.join(", ")}`);
         }
         return {
             skillName: "ospec-workbench",
@@ -334,9 +334,9 @@ class SkillCommand extends BaseCommand_1.BaseCommand {
         const sourceOpenaiYaml = await fsp.readFile(path.join(packageRoot, "agents", "openai.yaml"), "utf8");
         return {
             name: "ospec",
-            title: "Ospec 4.0",
-            description: "Spec-driven Ospec 4.0 Desktop Client, Visual AI Collaboration IDE & local-first Workbench router for T3 Code, Claude Code, Codex, Gemini CLI, Antigravity, and Cursor.",
-            shortDescription: "Ospec 4.0 Desktop Client & 3-Column Visual AI IDE, L1-L3 DAG waves, 4-layer living KB & personal bridge",
+            title: "Ospec 4.1",
+            description: "Spec-driven Ospec 4.1 Desktop Client, Visual AI Collaboration IDE & local-first Workbench router for T3 Code, Claude Code, Codex, Gemini CLI, Antigravity, and Cursor.",
+            shortDescription: "Ospec 4.1 Desktop Client & 3-Column Visual AI IDE, L1-L3 DAG waves, 4-layer living KB & personal bridge",
             defaultPrompt: this.extractInterfaceDefaultPrompt(sourceSkillYaml, sourceOpenaiYaml),
             markdown: sourceSkillMd,
             skillYaml: sourceSkillYaml,
@@ -419,7 +419,7 @@ class SkillCommand extends BaseCommand_1.BaseCommand {
     extractInterfaceDefaultPrompt(skillYaml, openaiYaml) {
         const match = skillYaml.match(/default_prompt:\s*"([\s\S]*?)"/) ||
             openaiYaml.match(/default_prompt:\s*"([\s\S]*?)"/);
-        return match?.[1]?.replace(/\\"/g, '"') || "Use $ospec-workbench to operate this Ospec 4.0 project.";
+        return match?.[1]?.replace(/\\"/g, '"') || "Use $ospec-workbench to operate this Ospec 4.1 project.";
     }
     resolveTargetDir(provider, skillName, targetDir) {
         if (targetDir) {

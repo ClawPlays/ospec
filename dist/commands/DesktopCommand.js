@@ -243,11 +243,11 @@ function launchNativeAppWindowFallback(targetUrl) {
 }
 function getDesktopHelpText() {
     return `
-Ospec 4.0 Native Desktop Client:
+Ospec 4.1 Native Desktop Client:
   ospec desktop [start] [--port 3456] [--cloud <url>] [--no-open] [--json]
-                                    - launch Ospec 4.0 Desktop Client (Electron native shell or instant frameless app window)
+                                    - launch Ospec 4.1 Desktop Client (Electron native shell or instant frameless app window)
                                       auto-starting local Workbench daemon or permanent Personal Workstation Bridge
-  ospec desktop status [--json]     - inspect Ospec 4.0 Desktop mode, local daemon, personal bridge & shell runtime
+  ospec desktop status [--json]     - inspect Ospec 4.1 Desktop mode, local daemon, personal bridge & shell runtime
   ospec desktop config [--mode local|cloud] [--cloud <url>] [--port 3456] [--json]
                                     - switch Desktop Client between Standalone Local Mode and Team Cloud Mode
 `;
@@ -291,7 +291,7 @@ class DesktopCommand extends BaseCommand {
             ? String(cfg.cloudUrl)
             : `http://127.0.0.1:${port}`;
         const payload = {
-            version: "4.0.0",
+            version: "4.1.0",
             mode: cfg.mode,
             targetUrl,
             port,
@@ -308,7 +308,7 @@ class DesktopCommand extends BaseCommand {
             console.log(JSON.stringify(payload, null, 2));
             return;
         }
-        console.log(`Ospec 4.0 Desktop Client (${payload.mode === "cloud" ? "☁️ 团队云端协同模式" : "🟢 单人本机直连模式"})`);
+        console.log(`Ospec 4.1 Desktop Client (${payload.mode === "cloud" ? "☁️ 团队云端协同模式" : "🟢 单人本机直连模式"})`);
         console.log(`  主界面地址:   ${payload.targetUrl}`);
         console.log(`  本机服务状态: ${payload.localServerRunning ? "在线" : "未启动"}`);
         console.log(`  个人开发机桥: ${payload.bridgeRunning ? `在线 (PID ${payload.bridgePid})` : "未运行"}`);
@@ -337,7 +337,7 @@ class DesktopCommand extends BaseCommand {
             console.log(JSON.stringify({ updated: true, config: cfg }, null, 2));
             return;
         }
-        console.log(`✓ 已更新 Ospec 4.0 桌面客户端配置 (${cfg.mode === "cloud" ? `云端: ${cfg.cloudUrl}` : `本机端口: ${cfg.port}`})`);
+        console.log(`✓ 已更新 Ospec 4.1 桌面客户端配置 (${cfg.mode === "cloud" ? `云端: ${cfg.cloudUrl}` : `本机端口: ${cfg.port}`})`);
     }
     async start(args) {
         const flags = parseFlags(args);
@@ -388,7 +388,7 @@ class DesktopCommand extends BaseCommand {
         }
         const out = {
             started: true,
-            version: "4.0.0",
+            version: "4.1.0",
             mode: cfg.mode,
             targetUrl,
             launchedWith,
@@ -398,7 +398,7 @@ class DesktopCommand extends BaseCommand {
             console.log(JSON.stringify(out, null, 2));
             return;
         }
-        console.log(`✓ Ospec 4.0 原生桌面客户端已拉起 (${launchedWith}${desktopPid ? ` · PID ${desktopPid}` : ""}) -> ${targetUrl}`);
+        console.log(`✓ Ospec 4.1 原生桌面客户端已拉起 (${launchedWith}${desktopPid ? ` · PID ${desktopPid}` : ""}) -> ${targetUrl}`);
     }
 }
 exports.DesktopCommand = DesktopCommand;

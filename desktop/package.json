@@ -1,7 +1,7 @@
 {
   "name": "@clawplays/ospec-desktop",
-  "version": "4.0.0",
-  "description": "Ospec 4.0 Cross-Platform Native Desktop Client (macOS Apple Silicon/Intel · Windows · Linux) — Local-First Visual AI Collaboration IDE & Team Workstation Bridge",
+  "version": "4.1.0",
+  "description": "Ospec 4.1 Cross-Platform Native Desktop Client (macOS Apple Silicon/Intel · Windows · Linux) — Local-First Visual AI Collaboration IDE & Team Workstation Bridge",
   "main": "main.cjs",
   "license": "MIT",
   "author": "clawplays <ai@clawplays.com>",

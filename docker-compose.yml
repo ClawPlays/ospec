@@ -2,6 +2,7 @@ services:
   ospec:
     build: .
     container_name: ospec-workbench
+    init: true
     restart: unless-stopped
     ports:
       - "${PORT:-3456}:3456"
@@ -9,9 +10,16 @@ services:
       PORT: "3456"
       HOST: "0.0.0.0"
       WORKBENCH_DB_PATH: "/data/workbench.db"
-      # 可选：推荐留空，部署后直接在网页「连接与设置 -> 人员与登录权限」可视化开启登录鉴权与成员个人密码
+      OSPEC_HOME: "/data/.ospec"
+      # 可选：推荐留空，部署启动后直接在网页「设置 -> 人员与登录权限」开启团队登录门禁并配置个人专属密码
       WORKBENCH_AUTH_PASSWORD: "${WORKBENCH_AUTH_PASSWORD:-}"
+      # 推荐（多人云服务器）：将服务端工作区访问锁定在指定沙盒根目录内（如挂载了 /workspaces 则填 /workspaces）
       WORKBENCH_WORKSPACES_ROOT: "${WORKBENCH_WORKSPACES_ROOT:-}"
+      # 可选：置于 Nginx / Caddy 反向代理后时设为 1
+      WORKBENCH_TRUST_PROXY: "${WORKBENCH_TRUST_PROXY:-}"
+      # 可选：默认留空保持 100% 空白零项目纯净库；仅需预置演示项目时设为 1
+      WORKBENCH_SEED_DEMO: "${WORKBENCH_SEED_DEMO:-}"
+      # 可选：用于远端私有 Git 仓库在线只读直读与 PR Webhook 验签
       GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
       GITLAB_TOKEN: "${GITLAB_TOKEN:-}"
       GITEE_TOKEN: "${GITEE_TOKEN:-}"
@@ -19,6 +27,8 @@ services:
       GIT_WEBHOOK_SECRET: "${GIT_WEBHOOK_SECRET:-}"
     volumes:
       - ospec_data:/data
+      # 可选：若服务器本地也挂载共享代码仓，请同时设置上方 WORKBENCH_WORKSPACES_ROOT=/workspaces
+      # - /srv/projects:/workspaces:rw
 
 volumes:
   ospec_data:

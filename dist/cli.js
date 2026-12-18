@@ -17,7 +17,7 @@ exports.CLI_VERSION = void 0;
 exports.main = main;
 exports.dispatch = dispatch;
 const pkg = require(path.resolve(__dirname, "..", "package.json"));
-const CLI_VERSION = String(pkg.version || "4.0.0");
+const CLI_VERSION = String(pkg.version || "4.1.0");
 exports.CLI_VERSION = CLI_VERSION;
 function showHelp() {
     console.log((0, subcommandHelp_1.getGlobalHelpText)(CLI_VERSION));

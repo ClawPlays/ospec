@@ -6,10 +6,12 @@ const {
   Menu,
   Notification,
   Tray,
+  WebContentsView,
   dialog,
   ipcMain,
   nativeImage,
   screen,
+  session,
   shell,
 } = require('electron');
 const { execFileSync, spawn } = require('node:child_process');
@@ -97,6 +99,51 @@ function getOspecHomeDir() {
   const custom = process.env.OSPEC_HOME && process.env.OSPEC_HOME.trim();
   return custom ? path.resolve(custom) : path.join(os.homedir(), '.ospec');
 }
+
+function pickBuiltInCdpPort() {
+  let preferred = 9222;
+  try {
+    const flowCfgPath = path.join(getOspecHomeDir(), 'google-flow.json');
+    if (fs.existsSync(flowCfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(flowCfgPath, 'utf8'));
+      if (parsed && typeof parsed.cdpUrl === 'string') {
+        const u = new URL(parsed.cdpUrl);
+        const p = Number(u.port);
+        if (Number.isFinite(p) && p > 0) preferred = p;
+      }
+    }
+  } catch {
+    // fallback to 9222
+  }
+  const candidates = Array.from(new Set([preferred, 9222, 9229, 9230]));
+  for (const pt of candidates) {
+    try {
+      const out = execFileSync(
+        process.execPath,
+        [
+          '-e',
+          `const net=require('net');const s=net.createServer();s.once('error',()=>process.exit(1));s.listen(${pt},'127.0.0.1',()=>{s.close(()=>process.exit(0));});`,
+        ],
+        {
+          env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+          stdio: 'ignore',
+          timeout: 700,
+          windowsHide: true,
+        },
+      );
+      void out;
+      return pt;
+    } catch {
+      // port occupied, try next candidate
+    }
+  }
+  return preferred;
+}
+
+const BUILTIN_CDP_PORT = pickBuiltInCdpPort();
+app.commandLine.appendSwitch('remote-debugging-port', String(BUILTIN_CDP_PORT));
+app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1');
+app.commandLine.appendSwitch('disable-blink-features', 'AutomationControlled');
 
 function getDesktopConfigPath() {
   return path.join(getOspecHomeDir(), 'desktop.json');
@@ -409,6 +456,8 @@ async function ensureLocalWorkbenchServer(port, forceRestart = false) {
         OSPEC_DB_PATH: dbPath,
         WORKBENCH_DB_PATH: dbPath,
         OSPEC_DAEMON_LOG_FILE: logPath,
+        OSPEC_DESKTOP_HOST: '1',
+        OSPEC_BUILTIN_CDP_PORT: String(BUILTIN_CDP_PORT),
       };
       if (runtime.asElectronNode) {
         childEnv.ELECTRON_RUN_AS_NODE = '1';
@@ -488,22 +537,76 @@ async function pairWithRelayServer(payload) {
 
   const clientModPath = resolveBundledCliDistFile('workbench', 'client.js');
   const configModPath = resolveBundledCliDistFile('workbench', 'config.js');
-  if (!clientModPath || !configModPath) {
-    throw new Error('客户端内置连接模块未就绪');
+  let manifest = null;
+  let paired = null;
+
+  if (clientModPath && configModPath) {
+    const { WorkbenchClient } = require(clientModPath);
+    const { saveWorkbenchCredential } = require(configModPath);
+    const client = new WorkbenchClient(rawUrl, null);
+    manifest = await client.getManifest();
+    paired = await client.pairMember({
+      member,
+      password,
+      machineName: os.hostname(),
+    });
+    saveWorkbenchCredential(rawUrl, paired.token);
+  } else {
+    const manifestRes = await fetch(`${rawUrl}/api/connect/manifest`, {
+      headers: { Accept: 'application/json' },
+    }).catch(() => null);
+    if (manifestRes && manifestRes.ok) {
+      manifest = await manifestRes.json().catch(() => null);
+    }
+    const pairRes = await fetch(`${rawUrl}/api/connect/pair`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        member,
+        password,
+        machineName: os.hostname(),
+      }),
+    });
+    const pairData = await pairRes.json().catch(() => ({}));
+    if (!pairRes.ok || !pairData || !pairData.token) {
+      throw new Error(
+        (pairData && (pairData.error || pairData.message)) ||
+          `配对团队服务器失败 (HTTP ${pairRes.status})`,
+      );
+    }
+    paired = pairData;
+    try {
+      const homeDir = getOspecHomeDir();
+      fs.mkdirSync(homeDir, { recursive: true });
+      const credPath = path.join(homeDir, 'credentials.json');
+      let existingCreds = { defaultUrl: rawUrl, servers: {} };
+      if (fs.existsSync(credPath)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(credPath, 'utf8'));
+          if (parsed && typeof parsed === 'object') {
+            existingCreds = {
+              defaultUrl: rawUrl,
+              servers: parsed.servers && typeof parsed.servers === 'object' ? parsed.servers : {},
+            };
+          }
+        } catch {
+          // ignore corrupt credentials file
+        }
+      }
+      existingCreds.defaultUrl = rawUrl;
+      existingCreds.servers[rawUrl] = {
+        token: paired.token,
+        actorId: paired.actor ? paired.actor.id : null,
+        pairedAt: new Date().toISOString(),
+      };
+      fs.writeFileSync(credPath, `${JSON.stringify(existingCreds, null, 2)}\n`, {
+        encoding: 'utf8',
+        mode: 0o600,
+      });
+    } catch {
+      // non-fatal credential persistence warning
+    }
   }
-
-  const { WorkbenchClient } = require(clientModPath);
-  const { saveWorkbenchCredential } = require(configModPath);
-
-  const client = new WorkbenchClient(rawUrl, null);
-  const manifest = await client.getManifest();
-  const paired = await client.pairMember({
-    member,
-    password,
-    machineName: os.hostname(),
-  });
-
-  saveWorkbenchCredential(rawUrl, paired.token);
   ensureCloudPersonalBridge(rawUrl);
 
   desktopConfig = {
@@ -756,6 +859,9 @@ async function switchMode(payload) {
   const nextCloudUrl = payload.cloudUrl
     ? String(payload.cloudUrl).trim().replace(/\/+$/, '')
     : desktopConfig.cloudUrl;
+  if (nextCloudUrl && !/^https?:\/\//i.test(nextCloudUrl)) {
+    throw new Error('云端服务器地址必须以 http:// 或 https:// 开头');
+  }
   const nextPort = payload.port ? Number(payload.port) || DEFAULT_LOCAL_PORT : desktopConfig.port;
   desktopConfig = {
     ...desktopConfig,
@@ -936,6 +1042,27 @@ async function createMainWindow() {
     }
   });
 
+  mainWindow.webContents.on('will-navigate', (evt, navUrl) => {
+    try {
+      const parsed = new URL(navUrl);
+      const isLocal =
+        parsed.hostname === '127.0.0.1' ||
+        parsed.hostname === 'localhost' ||
+        parsed.hostname === '[::1]';
+      const trustedCloudOrigin = desktopConfig.cloudUrl
+        ? new URL(desktopConfig.cloudUrl).origin
+        : null;
+      if (!isLocal && (!trustedCloudOrigin || parsed.origin !== trustedCloudOrigin)) {
+        evt.preventDefault();
+        if (/^https?:\/\//i.test(navUrl)) {
+          void shell.openExternal(navUrl);
+        }
+      }
+    } catch {
+      evt.preventDefault();
+    }
+  });
+
   let retriedColdBootLoad = false;
   mainWindow.webContents.on('did-fail-load', (_evt, errorCode) => {
     if (errorCode === -3 || quitting || retriedColdBootLoad || desktopConfig.mode === 'cloud') {
@@ -950,6 +1077,328 @@ async function createMainWindow() {
   });
 
   await mainWindow.loadURL(targetUrl);
+  attachBuiltInBrowserViewsToMainWindow();
+}
+
+// ============================================================================
+// Ospec 4.0 Native Built-in Multi-Tab Persistent Chromium Browser (T3-Style)
+// - Uses Electron 35 WebContentsView so pages appear as real CDP `type: "page"`
+//   targets on 127.0.0.1:<BUILTIN_CDP_PORT> for Playwright / google-flow-mcp.
+// - Parks views offscreen at (-10000, 0, 1280, 800) when switching away from
+//   the browser tab or opening modals: zero UI overlap & 100% background alive!
+// ============================================================================
+const browserTabs = [];
+let activeBrowserTabId = null;
+let browserViewportVisible = false;
+let browserViewportBounds = { x: 240, y: 120, width: 1024, height: 700 };
+let flowLocaleHooksInstalled = false;
+
+function installFlowEnglishLocaleWebRequestHooks() {
+  if (flowLocaleHooksInstalled) return;
+  flowLocaleHooksInstalled = true;
+  try {
+    const ses = session.defaultSession;
+    ses.webRequest.onBeforeRequest(
+      { urls: ['https://flow.google.com/*', 'https://labs.google/fx/tools/flow*'] },
+      (details, callback) => {
+        if (details.resourceType === 'mainFrame') {
+          try {
+            const u = new URL(details.url);
+            if (
+              u.hostname === 'flow.google.com' &&
+              !u.pathname.startsWith('/_/') &&
+              !u.pathname.startsWith('/about') &&
+              u.searchParams.get('hl') !== 'en'
+            ) {
+              u.searchParams.set('hl', 'en');
+              callback({ redirectURL: u.toString() });
+              return;
+            }
+          } catch {
+            // ignore
+          }
+        }
+        callback({});
+      },
+    );
+    ses.webRequest.onBeforeSendHeaders(
+      {
+        urls: [
+          'https://flow.google.com/*',
+          'https://*.flow.google.com/*',
+          'https://labs.google/*',
+        ],
+      },
+      (details, callback) => {
+        const requestHeaders = {
+          ...details.requestHeaders,
+          'Accept-Language': 'en-US,en;q=0.9',
+        };
+        callback({ requestHeaders });
+      },
+    );
+  } catch {
+    // ignore if session unavailable
+  }
+}
+
+function cleanChromeUserAgent(rawUa) {
+  return String(rawUa || '')
+    .replace(/\s*Electron\/[\d.]+\s*/gi, ' ')
+    .replace(/\s*ospec-desktop\/[\d.]+\s*/gi, ' ')
+    .replace(/\s*Ospec\/[\d.]+\s*/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeBuiltInBrowserUrl(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return 'https://flow.google.com/?hl=en';
+  if (/^:\d+/.test(trimmed)) return `http://127.0.0.1${trimmed}/`;
+  if (!/^https?:\/\//i.test(trimmed) && !/^about:/i.test(trimmed)) {
+    return /^(localhost|127\.0\.0\.1|\d+\.\d+\.\d+\.\d+)(:\d+)?/i.test(trimmed)
+      ? `http://${trimmed}`
+      : `https://${trimmed}`;
+  }
+  try {
+    const u = new URL(trimmed);
+    if (
+      u.hostname === 'flow.google.com' &&
+      !u.pathname.startsWith('/_/') &&
+      u.searchParams.get('hl') !== 'en'
+    ) {
+      u.searchParams.set('hl', 'en');
+      return u.toString();
+    }
+  } catch {
+    // ignore
+  }
+  return trimmed;
+}
+
+function serializeBuiltInBrowserState() {
+  return {
+    cdpPort: BUILTIN_CDP_PORT,
+    cdpUrl: `http://127.0.0.1:${BUILTIN_CDP_PORT}`,
+    activeTabId: activeBrowserTabId,
+    viewportVisible: browserViewportVisible,
+    tabs: browserTabs
+      .filter((t) => t.view && !t.view.webContents.isDestroyed())
+      .map((t) => {
+        const wc = t.view.webContents;
+        const liveUrl = wc.getURL() || t.url;
+        const liveTitle = wc.getTitle() || t.title || liveUrl;
+        return {
+          id: t.id,
+          title: liveTitle,
+          url: liveUrl,
+          kind: t.kind,
+          pinned: Boolean(t.pinned),
+          isLoading: wc.isLoading(),
+          canGoBack: wc.navigationHistory ? wc.navigationHistory.canGoBack() : wc.canGoBack(),
+          canGoForward: wc.navigationHistory
+            ? wc.navigationHistory.canGoForward()
+            : wc.canGoForward(),
+        };
+      }),
+  };
+}
+
+function broadcastBuiltInBrowserState() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try {
+      mainWindow.webContents.send('ospec:browser-state', serializeBuiltInBrowserState());
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function applyBuiltInBrowserLayout() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  for (const tab of browserTabs) {
+    if (!tab.view || tab.view.webContents.isDestroyed()) continue;
+    if (!tab.attachedToWindow || tab.attachedWindow !== mainWindow) {
+      try {
+        mainWindow.contentView.addChildView(tab.view);
+        tab.attachedToWindow = true;
+        tab.attachedWindow = mainWindow;
+      } catch {
+        // ignore
+      }
+    }
+    const isActiveVisible =
+      browserViewportVisible &&
+      tab.id === activeBrowserTabId &&
+      browserViewportBounds.width >= 60 &&
+      browserViewportBounds.height >= 60;
+    try {
+      if (isActiveVisible) {
+        tab.view.setBounds({
+          x: Math.round(browserViewportBounds.x),
+          y: Math.round(browserViewportBounds.y),
+          width: Math.round(browserViewportBounds.width),
+          height: Math.round(browserViewportBounds.height),
+        });
+      } else {
+        // Keep 1280x800 offscreen so Playwright :visible & offsetParent checks stay 100% functional in background!
+        tab.view.setBounds({ x: -10000, y: 0, width: 1280, height: 800 });
+      }
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function attachBuiltInBrowserViewsToMainWindow() {
+  for (const tab of browserTabs) {
+    tab.attachedToWindow = false;
+    tab.attachedWindow = null;
+  }
+  applyBuiltInBrowserLayout();
+}
+
+function openBuiltInBrowserTab(payload = {}) {
+  const kind =
+    payload.kind === 'flow' || /flow\.google\.com|labs\.google\/fx\/tools\/flow/i.test(String(payload.url || ''))
+      ? 'flow'
+      : payload.kind === 'preview'
+        ? 'preview'
+        : 'web';
+  const url = normalizeBuiltInBrowserUrl(
+    payload.url || (kind === 'flow' ? 'https://flow.google.com/?hl=en' : 'http://127.0.0.1:5173/'),
+  );
+  const reuseKind = payload.reuseKind !== false && kind === 'flow';
+
+  if (reuseKind) {
+    const existingFlow = browserTabs.find(
+      (t) => t.kind === 'flow' && t.view && !t.view.webContents.isDestroyed(),
+    );
+    if (existingFlow) {
+      if (payload.activate !== false) {
+        activeBrowserTabId = existingFlow.id;
+      }
+      const curUrl = existingFlow.view.webContents.getURL() || '';
+      if (!curUrl || curUrl === 'about:blank') {
+        void existingFlow.view.webContents.loadURL(url).catch(() => undefined);
+      }
+      applyBuiltInBrowserLayout();
+      broadcastBuiltInBrowserState();
+      return serializeBuiltInBrowserState();
+    }
+  }
+
+  const view = new WebContentsView({
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+  const wc = view.webContents;
+  wc.setUserAgent(cleanChromeUserAgent(wc.getUserAgent()));
+
+  const id = `btab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const tab = {
+    id,
+    view,
+    kind,
+    pinned: payload.pinned !== undefined ? Boolean(payload.pinned) : kind === 'flow',
+    title: payload.title || (kind === 'flow' ? 'Google Flow (内置保活)' : '新标签页'),
+    url,
+    attachedToWindow: false,
+    attachedWindow: null,
+  };
+
+  wc.setWindowOpenHandler(({ url: popupUrl, disposition }) => {
+    if (!/^https?:\/\//i.test(popupUrl)) {
+      return { action: 'deny' };
+    }
+    // Allow OAuth / Google Sign-In popup windows in same defaultSession so window.opener postMessage works!
+    if (
+      /accounts\.google\.com|oauth|auth|login|signin/i.test(popupUrl) ||
+      disposition === 'new-window'
+    ) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 540,
+          height: 700,
+          autoHideMenuBar: true,
+          title: 'Ospec 内置浏览器安全登录',
+        },
+      };
+    }
+    // Regular target="_blank" links open as a new tab inside Ospec Built-in Browser
+    setTimeout(() => {
+      openBuiltInBrowserTab({ url: popupUrl, kind: 'web', activate: true });
+    }, 0);
+    return { action: 'deny' };
+  });
+
+  const onNavUpdate = () => {
+    tab.url = wc.getURL() || tab.url;
+    tab.title = wc.getTitle() || tab.title;
+    broadcastBuiltInBrowserState();
+  };
+  wc.on('did-start-loading', onNavUpdate);
+  wc.on('did-stop-loading', onNavUpdate);
+  wc.on('did-navigate', onNavUpdate);
+  wc.on('did-navigate-in-page', onNavUpdate);
+  wc.on('page-title-updated', onNavUpdate);
+
+  browserTabs.push(tab);
+  if (payload.activate !== false || !activeBrowserTabId) {
+    activeBrowserTabId = tab.id;
+  }
+
+  applyBuiltInBrowserLayout();
+  void wc.loadURL(url).catch(() => undefined);
+  broadcastBuiltInBrowserState();
+  return serializeBuiltInBrowserState();
+}
+
+function getTargetBrowserTab(tabId) {
+  const id = tabId || activeBrowserTabId;
+  return browserTabs.find((t) => t.id === id && t.view && !t.view.webContents.isDestroyed()) || null;
+}
+
+function closeBuiltInBrowserTab(payload = {}) {
+  const idx = browserTabs.findIndex((t) => t.id === payload.tabId);
+  if (idx < 0) return { ...serializeBuiltInBrowserState(), parkedInsteadOfClosed: false };
+  const tab = browserTabs[idx];
+
+  // Never accidentally kill the pinned Google Flow tab unless explicitly force-closed!
+  if (tab.kind === 'flow' && tab.pinned && !payload.force) {
+    const fallback = browserTabs.find((t) => t.id !== tab.id);
+    if (fallback) {
+      activeBrowserTabId = fallback.id;
+    } else {
+      browserViewportVisible = false;
+    }
+    applyBuiltInBrowserLayout();
+    broadcastBuiltInBrowserState();
+    return { ...serializeBuiltInBrowserState(), parkedInsteadOfClosed: true };
+  }
+
+  browserTabs.splice(idx, 1);
+  try {
+    if (mainWindow && !mainWindow.isDestroyed() && tab.attachedToWindow) {
+      mainWindow.contentView.removeChildView(tab.view);
+    }
+    if (!tab.view.webContents.isDestroyed()) {
+      tab.view.webContents.close();
+    }
+  } catch {
+    // ignore
+  }
+  if (activeBrowserTabId === tab.id) {
+    const nextTab = browserTabs[Math.min(idx, browserTabs.length - 1)] || null;
+    activeBrowserTabId = nextTab ? nextTab.id : null;
+  }
+  applyBuiltInBrowserLayout();
+  broadcastBuiltInBrowserState();
+  return { ...serializeBuiltInBrowserState(), parkedInsteadOfClosed: false };
 }
 
 const gotSingleLock = app.requestSingleInstanceLock();
@@ -964,13 +1413,36 @@ if (!gotSingleLock) {
     }
   });
 
+  function isTrustedIpcSender(evt) {
+    try {
+      const frameUrl = (evt && evt.senderFrame && evt.senderFrame.url) || '';
+      if (!frameUrl) return false;
+      const parsed = new URL(frameUrl);
+      if (
+        parsed.hostname === '127.0.0.1' ||
+        parsed.hostname === 'localhost' ||
+        parsed.hostname === '[::1]'
+      ) {
+        return true;
+      }
+      if (desktopConfig.cloudUrl && parsed.origin === new URL(desktopConfig.cloudUrl).origin) {
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
   app.whenReady().then(async () => {
     configureNativeMenu();
+    installFlowEnglishLocaleWebRequestHooks();
 
     // Auto-integrate Ospec CLI shim & 4-provider AI Skills silently on launch!
     void autoIntegrateOspecToolchain();
 
-    ipcMain.handle('ospec:pick-folder', async () => {
+    ipcMain.handle('ospec:pick-folder', async (evt) => {
+      if (!isTrustedIpcSender(evt) || !mainWindow || mainWindow.isDestroyed()) return null;
       const res = await dialog.showOpenDialog(mainWindow, {
         title: '选择本地项目文件夹 · 接入 Ospec',
         properties: ['openDirectory'],
@@ -979,7 +1451,8 @@ if (!gotSingleLock) {
       return res.filePaths[0];
     });
 
-    ipcMain.handle('ospec:open-external-url', async (_evt, rawUrl) => {
+    ipcMain.handle('ospec:open-external-url', async (evt, rawUrl) => {
+      if (!isTrustedIpcSender(evt)) return false;
       const url = String(rawUrl || '').trim();
       if (/^https?:\/\//i.test(url)) {
         await shell.openExternal(url);
@@ -988,22 +1461,26 @@ if (!gotSingleLock) {
       return false;
     });
 
-    ipcMain.handle('ospec:open-logs', async () => {
+    ipcMain.handle('ospec:open-logs', async (evt) => {
+      if (!isTrustedIpcSender(evt)) return null;
       const logDir = path.join(getOspecHomeDir(), 'logs');
       fs.mkdirSync(logDir, { recursive: true });
       await shell.openPath(logDir);
       return logDir;
     });
 
-    ipcMain.handle('ospec:sync-toolchain', async () => {
+    ipcMain.handle('ospec:sync-toolchain', async (evt) => {
+      if (!isTrustedIpcSender(evt)) return null;
       return autoIntegrateOspecToolchain();
     });
 
-    ipcMain.handle('ospec:pair-relay-server', async (_evt, payload) => {
+    ipcMain.handle('ospec:pair-relay-server', async (evt, payload) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
       return pairWithRelayServer(payload || {});
     });
 
-    ipcMain.handle('ospec:toggle-lan-access', async (_evt, payload) => {
+    ipcMain.handle('ospec:toggle-lan-access', async (evt, payload) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
       const enabled = Boolean(payload && payload.enabled);
       desktopConfig.allowLanAccess = enabled;
       writeDesktopConfig(desktopConfig);
@@ -1017,7 +1494,8 @@ if (!gotSingleLock) {
       };
     });
 
-    ipcMain.handle('ospec:get-status', async () => {
+    ipcMain.handle('ospec:get-status', async (evt) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
       const bridgeModPath = resolveBundledCliDistFile('commands', 'BridgeCommand.js');
       let bridgeRunning = false;
       if (bridgeModPath) {
@@ -1043,19 +1521,151 @@ if (!gotSingleLock) {
         minimizeToTray: desktopConfig.minimizeToTray !== false,
         launchAtLogin: Boolean(desktopConfig.launchAtLogin),
         logDir: path.join(getOspecHomeDir(), 'logs'),
+        builtInBrowser: {
+          cdpPort: BUILTIN_CDP_PORT,
+          cdpUrl: `http://127.0.0.1:${BUILTIN_CDP_PORT}`,
+          tabCount: browserTabs.length,
+          flowTabReady: browserTabs.some((t) => t.kind === 'flow'),
+        },
         toolchain: toolchainState,
       };
     });
 
-    ipcMain.handle('ospec:switch-mode', async (_evt, payload) => {
+    // Built-in Multi-Tab Persistent Chromium Browser IPC Handlers
+    ipcMain.handle('ospec:browser-get-state', async (evt) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
+      return serializeBuiltInBrowserState();
+    });
+
+    ipcMain.handle('ospec:browser-open-tab', async (evt, payload) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
+      return openBuiltInBrowserTab(payload || {});
+    });
+
+    ipcMain.handle('ospec:browser-activate-tab', async (evt, tabId) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
+      const target = getTargetBrowserTab(tabId);
+      if (target) {
+        activeBrowserTabId = target.id;
+        applyBuiltInBrowserLayout();
+        broadcastBuiltInBrowserState();
+      }
+      return serializeBuiltInBrowserState();
+    });
+
+    ipcMain.handle('ospec:browser-close-tab', async (evt, payload) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
+      return closeBuiltInBrowserTab(payload || {});
+    });
+
+    ipcMain.handle('ospec:browser-navigate', async (evt, payload) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
+      const target = getTargetBrowserTab(payload && payload.tabId);
+      const nextUrl = normalizeBuiltInBrowserUrl(payload && payload.url);
+      if (!target) {
+        return openBuiltInBrowserTab({ url: nextUrl, kind: 'web', activate: true });
+      }
+      target.url = nextUrl;
+      await target.view.webContents.loadURL(nextUrl).catch(() => undefined);
+      broadcastBuiltInBrowserState();
+      return serializeBuiltInBrowserState();
+    });
+
+    ipcMain.handle('ospec:browser-go-back', async (evt, tabId) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
+      const target = getTargetBrowserTab(tabId);
+      if (target) {
+        const wc = target.view.webContents;
+        if (wc.navigationHistory ? wc.navigationHistory.canGoBack() : wc.canGoBack()) {
+          if (wc.navigationHistory) wc.navigationHistory.goBack();
+          else wc.goBack();
+        }
+      }
+      return serializeBuiltInBrowserState();
+    });
+
+    ipcMain.handle('ospec:browser-go-forward', async (evt, tabId) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
+      const target = getTargetBrowserTab(tabId);
+      if (target) {
+        const wc = target.view.webContents;
+        if (wc.navigationHistory ? wc.navigationHistory.canGoForward() : wc.canGoForward()) {
+          if (wc.navigationHistory) wc.navigationHistory.goForward();
+          else wc.goForward();
+        }
+      }
+      return serializeBuiltInBrowserState();
+    });
+
+    ipcMain.handle('ospec:browser-reload', async (evt, tabId) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
+      const target = getTargetBrowserTab(tabId);
+      if (target) {
+        target.view.webContents.reload();
+      }
+      return serializeBuiltInBrowserState();
+    });
+
+    ipcMain.handle('ospec:browser-toggle-devtools', async (evt, tabId) => {
+      if (!isTrustedIpcSender(evt)) return false;
+      const target = getTargetBrowserTab(tabId);
+      if (!target) return false;
+      const wc = target.view.webContents;
+      if (wc.isDevToolsOpened()) {
+        wc.closeDevTools();
+        return false;
+      }
+      wc.openDevTools({ mode: 'detach' });
+      return true;
+    });
+
+    ipcMain.handle('ospec:browser-sync-viewport', async (evt, payload) => {
+      if (!isTrustedIpcSender(evt)) return;
+      browserViewportVisible = Boolean(payload && payload.visible);
+      if (payload && payload.bounds && typeof payload.bounds === 'object') {
+        const b = payload.bounds;
+        if (
+          Number.isFinite(b.x) &&
+          Number.isFinite(b.y) &&
+          Number.isFinite(b.width) &&
+          Number.isFinite(b.height)
+        ) {
+          browserViewportBounds = {
+            x: b.x,
+            y: b.y,
+            width: b.width,
+            height: b.height,
+          };
+        }
+      }
+      applyBuiltInBrowserLayout();
+    });
+
+    ipcMain.handle('ospec:browser-capture-screenshot', async (evt, tabId) => {
+      if (!isTrustedIpcSender(evt)) return null;
+      const target = getTargetBrowserTab(tabId);
+      if (!target) return null;
+      try {
+        const img = await target.view.webContents.capturePage();
+        if (img.isEmpty()) return null;
+        return img.toDataURL();
+      } catch {
+        return null;
+      }
+    });
+
+    ipcMain.handle('ospec:switch-mode', async (evt, payload) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
       return switchMode(payload || {});
     });
 
-    ipcMain.handle('ospec:update-prefs', async (_evt, payload) => {
+    ipcMain.handle('ospec:update-prefs', async (evt, payload) => {
+      if (!isTrustedIpcSender(evt)) throw new Error('Untrusted IPC origin');
       return updateDesktopPrefs(payload || {});
     });
 
-    ipcMain.handle('ospec:set-window-theme', async (_evt, payload) => {
+    ipcMain.handle('ospec:set-window-theme', async (evt, payload) => {
+      if (!isTrustedIpcSender(evt)) return { ok: false, isDark: false };
       const isDark = Boolean(payload && payload.isDark);
       if (desktopConfig.lastIsDark !== isDark) {
         desktopConfig.lastIsDark = isDark;
@@ -1082,7 +1692,8 @@ if (!gotSingleLock) {
       return { ok: true, isDark };
     });
 
-    ipcMain.handle('ospec:notify', async (_evt, payload) => {
+    ipcMain.handle('ospec:notify', async (evt, payload) => {
+      if (!isTrustedIpcSender(evt)) return;
       if (Notification.isSupported() && payload && payload.title) {
         const n = new Notification({
           title: String(payload.title),
@@ -1117,6 +1728,28 @@ if (!gotSingleLock) {
     }
 
     await createMainWindow();
+
+    // Auto-prewarm background-parked Google Flow tab in Built-in Browser when Flow config exists
+    setTimeout(() => {
+      if (quitting) return;
+      try {
+        const flowCfg = path.join(getOspecHomeDir(), 'google-flow.json');
+        const claudeCfg = path.join(os.homedir(), '.claude.json');
+        const shouldPrewarmFlow =
+          fs.existsSync(flowCfg) ||
+          (fs.existsSync(claudeCfg) && fs.readFileSync(claudeCfg, 'utf8').includes('"google-flow"'));
+        if (shouldPrewarmFlow && !browserTabs.some((t) => t.kind === 'flow')) {
+          openBuiltInBrowserTab({
+            url: 'https://flow.google.com/?hl=en',
+            kind: 'flow',
+            pinned: true,
+            activate: false,
+          });
+        }
+      } catch {
+        // non-blocking
+      }
+    }, 1500).unref();
 
     // Supervise personal bridge (in cloud mode) or embedded local server health (in local mode) every 30s
     setInterval(() => {

@@ -1,53 +1,76 @@
-# 提示词指南（新开项目 / 存量接入 / 跨工作流迁移 / 拆单执行）
+# AI 角色执行模式、斜杠指令、多对话同屏与 Spec-to-DAG 提示词实战指南
 
-[English](prompt-guide.md) | **中文**
-
-给 AI 助手（Claude Code / Codex / Antigravity / Gemini CLI / Cursor / T3 Code）发送指令时只需直接表达业务意图，已安装的 `ospec-workbench` / `ospec` 全局技能会自动展开四层知识检索、三级拆单、隔离并发与验证闭环。
+[English](prompt-guide.md) | **简体中文** | [返回中文主文档](README.zh-CN.md)
 
 ---
 
-## 一、新开项目（从 0 到 1 立项）提示词
+## 一、5 大内置可编辑 AI 角色执行模式（及自定义角色）
 
-```text
-我们要新开一个【填写项目名称与类型，例如：Three.js 3D 竞速游戏 / 多租户 SaaS 平台】。请用 ospec 初始化四层活知识库并绑定工作台，将首期目标编写为结构化 Spec Markdown，按阶段流水线编译为 L1 -> L2 -> L3 三级任务树（配置真实 fileRefs 与关键手动门禁），并运行 ospec plan waves 输出并发波次。
-```
+在对话输入框左下角点击 **角色选择器** 即可为当前对话切换执行姿态；按 `⌘/Ctrl + ,` 打开 **全局设置中心 → AI 角色与快捷指令** 可查看、编辑内置角色的系统提示词，或新增团队专属角色（支持勾选「实跑仓库测试/校验」自动附带确定性命令验证）：
 
-AI 会自动执行：`ospec init` / `ospec connect` → `ospec kb init` → 编写 `docs/spec.md` → `ospec plan spec docs/spec.md` → `ospec plan waves`。
-
----
-
-## 二、存量项目（没有任何知识库）一键接入提示词
-
-```text
-这是一个没有任何知识文档的存量项目。请先执行 ospec connect 关联工作台，再运行 ospec kb init 自动扫描技术栈、测试命令与源码模块生成四层知识库骨架；接着阅读核心入口代码，把不可破坏的历史接口兼容约定与业务红线补充到 .ospec/rules.md 和 .ospec/modules/*.md 并执行 ospec kb index。不要录入历史已完成的老功能，只针对我们接下来的【填写本次新需求/重构目标】拆解 L1->L2->L3 增量任务。
-```
+| 内置角色 | 适用场景 | 核心执行契约 |
+| :--- | :--- | :--- |
+| **标准实现** | 日常功能开发、组件与接口迭代 | 最小侵入式修改、遵循项目既有代码风格与类型安全、完工自检无遗留死代码 |
+| **🧪 TDD 先行** | 核心计费/状态机/算法/高风险回归模块 | 强制先写失败用例（Red）→ 编写最小通过实现（Green）→ 重构（Refactor），严禁跳过测试直接交卷 |
+| **🛡️ 安全深审** | 登录鉴权、RBAC、Webhook、文件/命令边界审查 | 逐路径排查越权（IDOR/RBAC）、命令/SQL/路径注入、SSRF、密钥泄露与竞态条件 |
+| **🔍 根因排障** | 偶发崩溃、并发死锁、跨端异常定位 | 严禁盲猜打补丁；先追踪调用链定位第一现场根因（Root Cause），给出最小复现与根治修复 |
+| **📐 架构契约** | 新特性立项、跨模块重构、前后端接口对齐 | 先冻结共享类型契约（`shared/types.ts` / OpenAPI / 库表 Schema）与模块边界，再拆解并行子单 |
 
 ---
 
-## 三、从其他工作流（Claude / Cursor / OpenSpec / Spec-Kit / ADR / 2.x）迁移知识库提示词
+## 二、3 种输入框执行模式与多对话同屏技巧
 
-```text
-请在这个项目运行 ospec kb migrate 预览现有的外部工作流规则与规范文件，确认无误后执行 ospec kb migrate --apply 无损迁移至 Ospec 四层活知识库（保留原文件不删），随后运行 ospec kb audit 确认代码模块覆盖率达到 100%。
-```
+1. **对话 / 快改（Chat / Quick Change）**：
+   - 勾选 **独立 Worktree**：AI 自动在零拷贝隔离分支 `ospec/...` 中修改，主目录代码零干扰；可同时开启 **2–6 个对话窗格同屏并排推进**（`Ctrl/Cmd/Shift + 点击` 标签页或点右上角 `同屏 / +`）。
+   - 切换为 **主目录**：直接在当前工作副本修改（写入前自动打上无损 `ospec-checkpoint/*` 安全标签，随时可在 Diff 页一键回滚）。
+   - **纯问答自动收口**：如果你只是提问“梳理当前鉴权架构”，AI 零文件改动结束时会自动释放关联租约、不产生垃圾空分支。
+2. **拆波次 DAG（DAG Waves）**：
+   - 输入一段复杂需求（如“新增多租户账单导出、权限审计日志与飞书告警通知”），AI Spec Architect 会自动结合仓库真实目录树与校验命令生成多波次 `L1 → L2 → L3` 任务图，并在 DAG 画布上并发派发。
+3. **AB 双引擎竞速（A/B Race）**：
+   - 同一需求同时派发给两个不同引擎或模型（例如 `Claude Opus` vs `Codex`）在各自隔离 Worktree 独立实现，完成后直接进入 **「实时预览 → AB 同屏对比」** 或 **「Diff 审查」** 择优一键 Squash 合入。
 
 ---
 
-## 四、日常开发双轨（轻量 Change vs 多波次 Goal）与跨端接力提示词
+## 三、内置 `/` 斜杠指令与 `@file` 引用速查
 
-### 1. 轻量 `Change`（单点修复 / 小特性闭环）
+在输入框键入 `@` 可模糊搜索并精确锚定仓库任意文件路径；键入 `/` 可唤起快捷动作菜单：
 
-```text
-用 ospec plan change 为【填写小需求或 Bug】建单并标注受影响文件，按需检索命中知识切片完成编码与测试，履行 Docs Obligations 更新对应 L2 模块文档，执行 ospec work done 与 ospec work evaluate 独立验收，通过后归档。
+| 斜杠指令 | 作用 |
+| :--- | :--- |
+| `/fix <现象或报错>` | 切换根因排障姿态，结合最近校验失败日志或预览捕获报错自动定位修复 |
+| `/dag <复杂需求描述>` | 一句话触发 AI Spec Architect 编译多阶段、互不冲突 `@files` 的多波次 DAG 任务树 |
+| `/race <需求描述>` | 在两个独立 Git Worktree 中同时启动双引擎/双模型 AB 竞速实现 |
+| `/continue` | 在当前对话分支上下文基础上继续推进剩余未完步骤 |
+| `/steer <纠偏指令>` | **中途插话纠偏**：安全中断正在运行的 AI，自动将未提交改动快照保存到当前分支并立即按新指令继续 |
+| `/check` | 在当前对话关联分支或主目录上立即触发白名单构建/类型/单测校验 |
+| `/diff` | 一键跳转至「Diff 审查」工作室检视当前对话分支的全部代码变更 |
+| `/preview` | 一键在「实时预览」中拉起当前分支的隔离端口开发服务器进行实机试玩 |
+| `/secret` | 手动唤起纯内存阅后即焚安全凭据输入卡，向当前运行环境单次注入密码/Token |
+
+---
+
+## 四、结构化 Spec Markdown 拆单语法模板（`ospec plan spec` / `task_create_plan`）
+
+当使用手工或 AI 编写规格拆单时，采用直观的 **`## 阶段标题` + `0 / 2 / 4 空格缩进`（对应 `L1 / L2 / L3`）** 语法：
+
+```markdown
+## 1. 契约基座与数据模型 [门禁: 库表与类型契约冻结评审]
+- [P0] [2d] 多角色 RBAC 与审计日志基座 `shared/types.ts`
+  - [P0] [1d] 定义角色枚举、PAT 作用域与审计事件 DTO `shared/types.ts`
+    - [P0] [0.5d] 编写 `AccessRole` 与 `AuditEvent` 共享类型契约 @files(shared/types.ts)
+    - [P0] [0.5d] [dep:1] 新增 `workspace_sessions` 与审计索引幂等迁移 @files(server/db/schema.ts)
+    - [P0] [0.5d] [dep:2] [手动门禁] 主程复核库表外键级联与鉴权边界 @files(server/db/schema.ts)
+
+## 2. 前后端无冲突并发实现 [门禁: SIT 联调零缺陷准出]
+- [P0] [3d] 鉴权服务与前端权限管理面板并行交付
+  - [P0] [1.5d] 后端鉴权与会话吊销服务
+    - [P0] [1d] [dep:3] 实现个人密码隔离与降权即时断连 @files(server/services/workspace-auth.ts,server/routes/global.ts)
+  - [P1] [1.5d] 前端全局设置中心成员与 PAT 面板
+    - [P1] [1d] [dep:3] 实现成员管理与可视化 PAT 签发吊销卡片 @files(src/pages/IntegrationHub.tsx)
 ```
 
-### 2. 自动抢单、冲突雷达检查与提交验收
-
-```text
-先运行 ospec work radar 检查并发文件冲突，再从 Ospec 抢单池认领下一个最高优先级待办任务（ospec work next），按 TaskPacket 与 ospec kb locate 切片完成实现和测试验证，同步更新触发的模块文档后执行 ospec work done 提交证据。
-```
-
-### 3. 异构模型独立盲审与跨客户端无缝接力（`@-handoff`）
-
-```text
-对任务 <任务编号> 执行 ospec work evaluate --cross 进行异构 CLI 独立盲审；若需切换客户端继续处理，请导出 ospec work handoff <任务编号> --out .ospec/handoff.md。
-```
+### 高质量拆单 4 条黄金经验
+1. **同波次叶子任务 `@files(...)` 绝不重叠**：把共享文件（如 `shared/types.ts`）放在波次 1 先行定稿，波次 2 的各 `L3` 叶子任务各自独占不同源码文件，文件冲突雷达 0 告警、合入 0 冲突。
+2. **叶子任务写清确定性验收命令**：在任务描述中明确 `pnpm typecheck && pnpm test`，方便 Layer-0 自动验收与波次自动续航无缝推进。
+3. **`[手动门禁]` 只设在真正需要拍板的关口**：如架构契约冻结、计费安全边界、上线准出；若门禁审阅不满意点击 **「驳回」** 并写明修改意见，AI 即可直接重领该任务返工并在提交后自动重开门禁。
+4. **排障与打回经验随手入团队记忆库**：遇到隐蔽坑点后让 AI 调用 `ospec_memory_record_lesson`（无需往代码仓写 `.md`），全团队下一个任务自动避坑。

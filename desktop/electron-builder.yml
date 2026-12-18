@@ -57,7 +57,7 @@ linux:
   icon: assets/icon.png
   executableName: ospec-desktop
   category: Development
-  synopsis: Ospec 4.0 Visual AI Collaboration IDE & Team Workstation Bridge
+  synopsis: Ospec 4.1 Visual AI Collaboration IDE & Team Workstation Bridge
   target:
     - AppImage
     - deb

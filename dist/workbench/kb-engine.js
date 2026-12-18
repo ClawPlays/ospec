@@ -782,7 +782,7 @@ function rebuildLocalLivingIndex(projectId, projectName, canonicalRoot) {
         "",
         `# ${projectName} · 功能与知识活目录 (L1 Living Index)`,
         "",
-        "> 由 Ospec 4.0 自动生成与维护。AI 客户端请先检索本表或 `.ospec/index.json`，仅按 `#L起-止` 行号按需读取命中章节，严禁全库通读。",
+        "> 由 Ospec 4.1 自动生成与维护。AI 客户端请先检索本表或 `.ospec/index.json`，仅按 `#L起-止` 行号按需读取命中章节，严禁全库通读。",
         "",
         "| 功能 / 章节标识 | 知识域 | 精准行段位置 | 绑定代码路径 (`affects`) | 策略/状态 | 一句话摘要 |",
         "| :--- | :--- | :--- | :--- | :--- | :--- |",

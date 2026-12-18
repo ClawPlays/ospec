@@ -1,14 +1,14 @@
 name: ospec
-title: Ospec 4.0
-version: "4.0.0"
-description: Spec-driven Ospec 4.0 Desktop Client, Visual AI Collaboration IDE & local-first Workbench router for T3 Code, Claude Code, Codex, Gemini CLI, Antigravity, and Cursor.
+title: Ospec 4.1
+version: "4.1.0"
+description: Spec-driven Ospec 4.1 Desktop Client, Visual AI Collaboration IDE & local-first Workbench router for T3 Code, Claude Code, Codex, Gemini CLI, Antigravity, and Cursor.
 author: Ospec Team
 license: MIT
 
 interface:
-  display_name: "Ospec 4.0"
-  short_description: "Ospec 4.0 Desktop Client & 3-Column Visual AI IDE, L1-L3 DAG waves, 4-layer living KB & personal bridge"
-  default_prompt: "Use $ospec-workbench (or $ospec) to launch Ospec 4.0 Desktop (`ospec desktop`), inspect status (`ospec status`, `ospec server status`), initialize or migrate the 4-layer living knowledge base (`ospec init`, `ospec kb init`, `ospec kb migrate`), connect or pair with Ospec Workbench (`ospec connect`), plan Quick Changes or L1->L2->L3 DAG task waves (`ospec plan change`, `ospec plan spec`, `ospec plan waves`), or claim, verify, evaluate, and archive tasks (`ospec work next`, `ospec work done`, `ospec work evaluate`, `ospec plan archive`)."
+  display_name: "Ospec 4.1"
+  short_description: "Ospec 4.1 Desktop Client & 3-Column Visual AI IDE, L1-L3 DAG waves, 4-layer living KB & personal bridge"
+  default_prompt: "Use $ospec-workbench (or $ospec) to launch Ospec 4.1 Desktop (`ospec desktop`), inspect status (`ospec status`, `ospec server status`), initialize or migrate the 4-layer living knowledge base (`ospec init`, `ospec kb init`, `ospec kb migrate`), connect or pair with Ospec Workbench (`ospec connect`), plan Quick Changes or L1->L2->L3 DAG task waves (`ospec plan change`, `ospec plan spec`, `ospec plan waves`), or claim, verify, evaluate, and archive tasks (`ospec work next`, `ospec work done`, `ospec work evaluate`, `ospec plan archive`)."
 
 requires_local:
   node: ">=18.0.0 (>=22.5.0 for local Web Workbench daemon)"

@@ -1,181 +1,121 @@
-# Server Deployment & Team CLI / Skill Onboarding Guide
+# Server Deployment, Docker, Cloud Relay, RBAC & Multi-OS Team Setup Guide
 
-Ospec uses a **Cloud/Intranet Control Plane + Local Developer CLI** hybrid architecture:
+**English** | [简体中文](deployment.zh-CN.md) | [Back to Main README](../README.md)
 
-- **On the Server (Ospec 4.0 Web Workbench / Relay Control Plane)**: Hosts multi-project dashboards, `v4.0` 5-stage SDLC templates, `L1 → L2 → L3` task trees, DAG wave scheduling, multi-thread parallel dialogs (2–6 pane split screen), manual gate approvals, shared 4-layer living knowledge, 4-tier RBAC member authentication, and Apple iOS / Android mobile app pairing. **The server requires no GPU and zero LLM API keys**—a lightweight 1-vCPU / 2-GB Linux VM or container easily serves an entire engineering organization.
-- **On Each Teammate's Machine & Mobile Device (`ospec desktop` / `ospec` CLI + Global Skill / iOS & Android App)**: Every developer launches `ospec desktop` (or installs `@clawplays/ospec-cli` and the `ospec-workbench` global skill) on their macOS, Windows, or Linux workstation, reusing their own authenticated local **Claude Code, OpenAI Codex, Gemini CLI, Antigravity, Cursor, or T3 Code** to plan specs, claim tasks, run tests in isolated Git Worktrees, and submit verification evidence back to the server—and can review colored Git Diffs, approve gates, or dispatch tasks on the go from the **Apple iOS / Android Mobile App** via a 6-digit single-use pairing PIN.
+Ospec 4.1 uses a **"Lightweight Cloud Control & Memory Hub + Personal Workstation Bridge"** architecture:
+- **Zero GPU, zero AI CLIs, and zero LLM API keys on the cloud server**—a small 1 vCPU / 1 GB RAM Linux VM or container hosts task orchestration, Web/Mobile UI, Streamable HTTP `/mcp`, and the centralized Team Semantic & Bi-Temporal Memory Hub.
+- Each teammate executes AI tasks and Git operations on their own macOS / Windows / Linux workstation using their own logged-in AI CLIs, with strict per-member isolation.
 
 ---
 
-## Part 1: Deploy Ospec Workbench on Your Server
+## 1. Deploying the Server (Docker Compose or Node.js)
 
-### Option A: 2-Command Native Linux Deployment via npm (Zero Build Required)
-
-Because `@clawplays/ospec-cli` ships the pre-compiled Workbench (`dist/workbench-app/server.mjs` + `dist/workbench-app/public/`), any Linux host with **Node.js `>= 22.5`** can launch it directly without cloning or compiling source code:
-
+### Option A: Docker Compose (Recommended for Production Teams)
 ```bash
-sudo mkdir -p /var/lib/ospec
-npm install -g @clawplays/ospec-cli
-
-# Start background daemon:
-ospec server start --port 3456 --db /var/lib/ospec/workbench.db
-ospec server status
-```
-
-Or register a `systemd` service at `/etc/systemd/system/ospec.service` (check `npm root -g` if your global `node_modules` directory differs):
-
-```ini
-[Unit]
-Description=Ospec AI Collaboration Workbench
-After=network.target
-
-[Service]
-Type=simple
-Environment=NODE_ENV=production
-Environment=HOST=0.0.0.0
-Environment=PORT=3456
-Environment=WORKBENCH_DB_PATH=/var/lib/ospec/workbench.db
-ExecStart=/usr/bin/env node /usr/local/lib/node_modules/@clawplays/ospec-cli/dist/workbench-app/server.mjs
-Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-```
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now ospec
-```
-
-### Option B: Docker Compose Production Deployment
-
-The repository root includes a lightweight `Dockerfile` (`node:22-slim` + `git` + healthcheck) that runs `dist/workbench-app/server.mjs` directly:
-
-```bash
-git clone https://github.com/clawplays/ospec.git
-cd ospec
-
-# Build and start in background (persists SQLite DB in the ospec_data volume at /data/workbench.db)
+cp .env.example .env
+# Edit .env as needed (e.g., PORT, WORKBENCH_WORKSPACES_ROOT, GIT_WEBHOOK_SECRET)
 docker compose up -d --build
+docker compose logs -f ospec
+```
+The container includes an automatic `/api/health` probe and persists the SQLite WAL database + Team Semantic Memory Hub inside the `ospec_data` volume (`/data/workbench.db`).
 
-# Check container health and logs
-docker compose ps
-docker compose logs -f
+### Option B: Standalone Linux Server (npm or Self-Contained Release Bundle)
+```bash
+# Option B1: Global CLI (requires Node.js >= 22.5 for native node:sqlite)
+npm install -g @clawplays/ospec-cli
+ospec server start --port 3456 --db /var/lib/ospec/workbench.db
+
+# Option B2: Build self-contained release bundle from source (dist-release/)
+pnpm install
+pnpm build:release
+PORT=3456 HOST=0.0.0.0 WORKBENCH_DB_PATH=/var/lib/ospec/workbench.db node dist-release/server.mjs
 ```
 
-### Option C: Nginx / Caddy HTTPS Reverse Proxy
+---
 
-Disable proxy buffering on `/api/events` (SSE live stream) and enable WebSocket `Upgrade` on `/api/bridge/ws`:
+## 2. Environment Variables Reference
 
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `PORT` | `3456` | Single port serving Web UI, REST API, `POST /mcp`, SSE events, and Bridge RPC |
+| `HOST` | `0.0.0.0` | Listen address (`127.0.0.1` for local-only solo mode) |
+| `WORKBENCH_DB_PATH` | `./data/workbench.db` | SQLite database path (WAL + foreign keys enabled automatically) |
+| `OSPEC_HOME` | `~/.ospec` | Server global config, plugins, and semantic memory cache root |
+| `WORKBENCH_WORKSPACES_ROOT` | *(empty)* | **Recommended on cloud servers** (e.g., `/workspaces`): enforces a strict realpath sandbox boundary for any server-side workspace paths |
+| `WORKBENCH_AUTH_PASSWORD` | *(empty)* | Optional env-enforced team password; leave empty to manage team auth & personal passwords visually in Settings |
+| `WORKBENCH_TRUST_PROXY` | *(empty)* | Set to `1` behind Nginx / Caddy reverse proxies |
+| `WORKBENCH_SEED_DEMO` | *(empty)* | Leave empty for a 100% clean zero-project database; set to `1` only to seed demo showcase projects |
+| `GITHUB_TOKEN` / `GITLAB_TOKEN` / `GITEE_TOKEN` / `GITEA_TOKEN` | *(empty)* | Optional tokens for read-only remote repository file browsing |
+| `GIT_WEBHOOK_SECRET` | *(empty)* | Optional HMAC / token secret for GitHub & GitLab PR webhooks |
+
+---
+
+## 3. HTTPS Reverse Proxy (Caddy & Nginx)
+
+### Caddy (Automatic HTTPS)
+```caddyfile
+ospec.your-company.com {
+    reverse_proxy 127.0.0.1:3456 {
+        flush_interval -1
+    }
+}
+```
+
+### Nginx (Disable Buffering for Real-Time SSE & Streaming Activity Cards)
 ```nginx
 server {
     listen 443 ssl http2;
     server_name ospec.your-company.com;
 
-    ssl_certificate     /etc/nginx/ssl/fullchain.pem;
-    ssl_certificate_key /etc/nginx/ssl/privkey.pem;
+    ssl_certificate     /etc/ssl/certs/ospec.pem;
+    ssl_certificate_key /etc/ssl/private/ospec.key;
 
-    location /api/bridge/ws {
+    client_max_body_size 32m;
+
+    location / {
         proxy_pass http://127.0.0.1:3456;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_set_header Host $host;
-        proxy_read_timeout 3600s;
-    }
-
-    location /api/events {
-        proxy_pass http://127.0.0.1:3456;
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        proxy_set_header Host $host;
-        proxy_buffering off;
-        proxy_cache off;
-        chunked_transfer_encoding off;
-        proxy_read_timeout 3600s;
-    }
-
-    location / {
-        proxy_pass http://127.0.0.1:3456;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
     }
 }
 ```
 
-Or with **Caddy**:
+---
 
-```caddyfile
-ospec.your-company.com {
-    reverse_proxy 127.0.0.1:3456
-}
-```
+## 4. 4-Role Team RBAC, Personal Passwords & Instant Session/PAT Revocation
+
+Open **Settings (`⌘/Ctrl+,`) → Members & Access** to configure team governance:
+
+1. **Personal Password Isolation**:
+   - Passwords are stored using salted `scrypt` hashes.
+   - **Shared-Password Takeover Prevention**: Once any `owner` or `member` sets a personal password, the shared initial `teamPassword` is permanently blocked from authenticating into that account.
+2. **4-Role Permission Matrix**:
+   - **`owner`**: Full administrative control (auth policy, all roles including owners, project deletion, full DB backup/restore).
+   - **`maintainer`**: Create/configure projects, approve/reject manual gates, merge branches, save global templates, promote global docs, review AI knowledge proposals, manage notification webhooks (cannot modify `owner` accounts).
+   - **`member`**: Plan tasks, claim leases, dispatch personal AI CLIs, submit deliverables, propose knowledge, and change own personal password (cannot tamper with billing rates, concurrency quotas, or webhook secrets).
+   - **`viewer`**: Strict read-only visibility across dashboards, DAG, Kanban, files, and Git diffs (cannot mint write PATs, register bridges, or receive `request_secret` prompts).
+3. **Visual PAT Lifecycle & Instant Offboarding**:
+   - Mint scoped PATs (`rd_pat_...`) visually with fine-grained scopes (`tasks:read`, `tasks:plan`, `tasks:execute`, `kb:read`, `kb:propose`, `repos:read`) and optional project whitelists.
+   - Disabling, deleting, or demoting a user to `viewer` **immediately** deletes active web/mobile sessions, disconnects active Workstation Bridges, and revokes/strips write-scoped PATs.
 
 ---
 
-## Part 2: First-Time Server Security & Team RBAC Initialization
+## 5. Pairing Teammate Workstations & Strict Bridge Isolation
 
-No container restart or environment variable is required to secure your server:
-
-1. Open `https://ospec.your-company.com` in your browser;
-2. Navigate to **Connection & Settings → Members & Login Auth**;
-3. Set a **Team Shared Initial Password** and/or personal `scrypt`-encrypted passwords for admin accounts, then toggle **"Enable Team Account Login Auth"** ON (built-in anti-lockout guards prevent locking out the last active `owner`);
-4. Add team members (`@username`), assign 4-tier RBAC roles (`owner / maintainer / member / viewer`), and copy each member's one-line pairing command directly from the table.
-
----
-
-## Part 3: Developer Workstation Setup (Install CLI + Skill + Pair in 3 Commands)
-
-Each developer runs **3 commands** on their macOS, Windows, or Linux machine (Node.js `>= 18`):
-
-```bash
-# 1. Install Ospec CLI globally
-npm install -g @clawplays/ospec-cli
-
-# 2. Install all 4 global Ospec skills across Codex, Claude Code, Antigravity/Gemini & Cursor
-ospec skill install --all
-
-# 3a. Launch the native Desktop Client connected directly to your team server:
-ospec desktop --cloud https://ospec.your-company.com
-
-# 3b. Pair your workstation to your cloud account via CLI (even outside any project folder):
-ospec connect https://ospec.your-company.com \
-  --member "alice" \
-  --password "<personal-or-team-password>" \
-  --host-only
-
-# 3c. Or pair + bind a local repository (or use `ospec clone <git-url>` to clone & bind in 1 step):
-cd /path/to/your-project
-ospec connect https://ospec.your-company.com \
-  --member "alice" \
-  --password "<personal-or-team-password>" \
-  --name "CorePlatform" \
-  --industry saas
-```
-
-What happens automatically:
-- Your personal member credential is saved privately to `~/.ospec/credentials.json` (never committed to Git);
-- A detached **personal workstation bridge daemon** starts in the background ("whoever logs into the Web UI uses their own computer") and silently auto-wakes after OS reboots whenever any `ospec` command runs;
-- A secret-free `.ospec/project.json` is written to the project folder. For existing brownfield repos with no KB, run `ospec kb init` (1s auto-scan to 100% module coverage); for repos with rules from Claude/Cursor/OpenSpec/Spec-Kit/ADR, run `ospec kb migrate --apply`.
-
-Verify status & manage your personal bridge:
-
-```bash
-ospec status
-ospec bridge status
-ospec bridge start --read-only   # Optional: restrict remote Web UI to read-only file/diff browsing
-```
-
-### Apple iOS & Android Mobile App Pairing (6-Digit Single-Use PIN & QR)
-
-Open **Settings → Environment & Relay Server** in the Desktop Client or Web UI to generate a **6-digit single-use Pairing PIN & QR Code** (10-minute expiry, burned immediately upon use). Scan or enter the PIN in **Ospec Mobile** (Apple iOS Capacitor / Android / Responsive Mobile PWA) to monitor multi-thread sessions, approve manual gates, inspect colored Git Diffs, and fulfill ephemeral RAM-only `request_secret` prompts on the go without typing passwords on mobile.
-
-### Mixed-OS Team Workspace Isolation (Windows + macOS + Linux / WSL2)
-
-When developers across Windows (`E:\Project\app`), macOS (`~/code/app` or `/Users/alice/code/app`), and Linux (`/home/bob/app`) collaborate on the same cloud project:
-- Ospec stores per-member workspace bindings in `project_member_paths` on the server and caches local bindings in `~/.ospec/project-paths.json` on each workstation, automatically filtering out foreign-OS paths so teammates never overwrite each other's local directory binding;
-- `ospec clone` and Web UI **1-Click Clone / Pull** automatically detect system proxies across Windows Registry, macOS `scutil --proxy` (HTTP/HTTPS/SOCKS5), and Linux `http_proxy` / GNOME `gsettings`.
+- **Via Desktop Client (Zero CLI Needed)**: Switch to **Cloud Mode** in the Electron app and enter the server URL + credentials—the desktop client pairs directly via built-in native `fetch`.
+- **Via CLI**:
+  ```bash
+  cd ~/work/core-service
+  ospec connect https://ospec.your-company.com --member "alice" --password "YourPersonalPassword"
+  ospec bridge status
+  ```
+- **Strict Per-Member Isolation (`strictActorIsolation`)**: Remote Member B never falls back to Member A's workstation bridge or the cloud host's local `.ospec/` files; cross-member `bridgeId` hijacking is blocked (`403 BRIDGE_ID_CONFLICT`), project-scoped PATs cannot register wildcard `'*'` bridges, and read-only bridges cannot invoke `runner.spawn`.

@@ -17,9 +17,9 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Ospec</title>
-    <script type="module" crossorigin src="/assets/index-hT9PwiMo.js"></script>
+    <script type="module" crossorigin src="/assets/index-CD7Gl6i0.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/vendor-react-CI6SGl1L.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-DFzEsLzD.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-Colw8jp6.css">
   </head>
   <body>
     <div id="root"></div>
@@ -29,7 +29,8 @@
         (window.location.protocol === 'https:' ||
           window.location.hostname === 'localhost' ||
           window.location.hostname === '127.0.0.1') &&
-        !window.ospecDesktop
+        !window.ospecDesktop &&
+        !window.Capacitor
       ) {
         window.addEventListener('load', function () {
           navigator.serviceWorker.register('/sw.js').catch(function () {});

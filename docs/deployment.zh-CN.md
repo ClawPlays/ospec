@@ -1,258 +1,148 @@
-# 服务器部署工作台与团队 CLI / Skill 接入指南
+# 云服务器 / Docker 部署、多人 RBAC 权限与个人工作站 Bridge 运维手册
 
-Ospec 采用 **「轻量控制面上云/入内网 + AI 算力留在本机 CLI」** 的混合协同架构：
+[English](deployment.md) | **简体中文** | [返回中文主文档](README.zh-CN.md)
 
-- **服务器端（Ospec 4.0 Web 工作台 / 中转控制面）**：托管多项目进度、五阶段工程模板、`L1 → L2 → L3` 任务树与并发波次、多对话并行（2~6 窗同屏）、手动门禁审批、团队四层活知识库、人员账号与四级 RBAC 权限，以及移动端手机 App 安全配对。**服务器无需 GPU，也无需配置任何大模型 API Key**，单台 1C2G 轻量云主机或内网服务器即可流畅承载百人团队。
-- **成员开发机与移动端（`ospec desktop` 原生客户端 / `ospec` CLI + 全局 Skill / iOS & Android 手机 App）**：每位成员在各自 macOS / Windows / Linux 电脑直接运行 `ospec desktop` 原生桌面客户端（或安装 `@clawplays/ospec-cli` 与 `ospec-workbench` 技能），直接调用成员电脑本地已登录的 **Claude Code / OpenAI Codex / Gemini CLI / Antigravity / Cursor / T3 Code** 拆单、抢单、在隔离 Git Worktree 编码测试并把验证证据回写至服务器；外出时可通过 **Apple iOS / Android 手机 App（或响应式 PWA）** 凭 6 位一次性安全配对码远程审批门禁、审查彩色 Diff 与下发编码指令。
-
-```text
-                ┌──────────────────────────────────────────────────────┐
-                │   云服务器 / 内网主机：Ospec Web 工作台 (:3456/HTTPS) │
-                │  • 项目总览 / v4.0 五阶段模板 / L1-L3 DAG 波次引擎   │
-                │  • 手动门禁审批 / 活知识库提案审核 / IM & Git 通知   │
-                │  • 人员管理 / @账号密码登录 / 四级 RBAC 权限管控     │
-                └───────────────▲──────────────────────▲───────────────┘
-         HTTPS (REST / MCP / SSE)│                      │Outbound Bridge WS (免公网 IP)
-        ┌────────────────────────┴─────┐        ┌───────┴────────────────────────┐
-        │ 成员 A 开发机 (macOS)        │        │ 成员 B 开发机 (Windows/Linux)  │
-        │ • @clawplays/ospec-cli       │        │ • @clawplays/ospec-cli         │
-        │ • ospec-workbench 全局 Skill │        │ • ospec-workbench 全局 Skill   │
-        │ • 本机 Claude Code / Codex   │        │ • 本机 Gemini CLI / Cursor     │
-        └──────────────────────────────┘        └────────────────────────────────┘
-```
+Ospec 4.1 采用 **「轻量云端管控与记忆中枢 + 个人开发机本地算力桥接（Personal Workstation Bridge）」** 架构：
+- **云服务器无需 GPU、无需安装任何 AI CLI、无需配置任何大模型 API Key**，仅需 1 核 1G+ 即可承载全团队任务编排、Web/手机端访问、Streamable HTTP `/mcp` 网关以及集中式语义向量与双时态记忆中枢。
+- 每位成员使用自己电脑（macOS / Windows / Linux）上已登录的 AI CLI 与本地代码仓执行任务，跨系统协同严密隔离、互不串路径。
 
 ---
 
-## 第一部分：在服务器上部署 Ospec 工作台
+## 一、快速部署服务端（Docker Compose 或 Node 原生）
 
-### 方式一：Linux 服务器两行命令直接部署（推荐 · 零编译开箱即用）
+### 方式 A：Docker Compose 一键生产部署（推荐）
+1. 克隆仓库并准备 `.env`：
+   ```bash
+   cp .env.example .env
+   ```
+2. 按需编辑 `.env` 关键配置（详见下方环境变量表），然后启动：
+   ```bash
+   docker compose up -d --build
+   docker compose logs -f ospec
+   ```
+   容器内置 `/api/health` 健康检查，SQLite WAL 数据库与集中记忆库持久化在 `ospec_data` 卷（`/data/workbench.db`）。
 
-`@clawplays/ospec-cli` 安装包内已自带预编译打包好的 Web 工作台产物（`dist/workbench-app/server.mjs` + `dist/workbench-app/public/`），在装有 **Node.js `>= 22.5`** 的 Linux 服务器上无需拉取源码或构建前端，两行命令即可启动：
-
+### 方式 B：Linux 云服务器独立产物或 npm 部署
 ```bash
-sudo mkdir -p /var/lib/ospec
+# 方式 B1：使用 npm 全局 CLI（需 Node.js >= 22.5）
 npm install -g @clawplays/ospec-cli
-
-# 方式 A：使用 ospec 内置后台守护进程启动
 ospec server start --port 3456 --db /var/lib/ospec/workbench.db
-ospec server status
-```
 
-若希望注册为 Linux **`systemd` 开机自启服务**，创建 `/etc/systemd/system/ospec.service`：
-
-```ini
-[Unit]
-Description=Ospec AI Collaboration Workbench
-After=network.target
-
-[Service]
-Type=simple
-Environment=NODE_ENV=production
-Environment=HOST=0.0.0.0
-Environment=PORT=3456
-Environment=WORKBENCH_DB_PATH=/var/lib/ospec/workbench.db
-ExecStart=/usr/bin/env node /usr/local/lib/node_modules/@clawplays/ospec-cli/dist/workbench-app/server.mjs
-Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-```
-
-> 若全局 npm 目录不在 `/usr/local/lib/node_modules`，可通过 `npm root -g` 查看实际路径并替换 `ExecStart`。
-
-启用并启动服务：
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now ospec
-sudo systemctl status ospec
+# 方式 B2：从源码构建零依赖单文件发行包（dist-release/）
+pnpm install
+pnpm build:release
+PORT=3456 HOST=0.0.0.0 WORKBENCH_DB_PATH=/var/lib/ospec/workbench.db node dist-release/server.mjs
 ```
 
 ---
 
-### 方式二：Docker Compose 一键容器化部署（免编译秒级构建）
+## 二、服务端环境变量完整说明
 
-仓库根目录内置了直接运行预打包产物的轻量 `Dockerfile`（基于 `node:22-slim`，内置 `git` 与健康检查）与 `docker-compose.yml`：
-
-```bash
-git clone https://github.com/clawplays/ospec.git
-cd ospec
-
-# 构建并后台常驻启动（默认映射 3456 端口，SQLite 自动持久化在 ospec_data 卷）
-docker compose up -d --build
-
-# 查看容器状态与实时日志
-docker compose ps
-docker compose logs -f
-```
-
-如需自定义宿主机端口（例如 `8080`）：
-
-```bash
-PORT=8080 docker compose up -d --build
-```
+| 变量名 | 默认值 | 说明 |
+| :--- | :--- | :--- |
+| `PORT` | `3456` | 单端口同时承载 Web UI、REST API、`POST /mcp`、SSE 事件流与 Bridge 通道 |
+| `HOST` | `0.0.0.0` | 监听网卡地址（本机单人模式可设为 `127.0.0.1`） |
+| `WORKBENCH_DB_PATH` | `./data/workbench.db` | SQLite 主数据库路径（自动开启 WAL 与外键约束） |
+| `OSPEC_HOME` | `~/.ospec` | 服务端全局配置、插件与集中语义记忆辅助缓存目录 |
+| `WORKBENCH_WORKSPACES_ROOT` | 空（不限制） | **团队云服务器强烈推荐设置**（如 `/workspaces`）：强制沙盒边界，拦截任何越出该根目录的成员本地路径读写 |
+| `WORKBENCH_AUTH_PASSWORD` | 空 | 可选：环境变量级强制团队口令；推荐留空并在网页「设置 → 人员与登录权限」可视化开启账号密码鉴权 |
+| `WORKBENCH_TRUST_PROXY` | 空 | 部署在 Nginx / Caddy 反向代理后时设为 `1`，用于安全识别可信客户端 IP |
+| `WORKBENCH_SEED_DEMO` | 空（默认空白库） | 仅在需要预置演示项目时设为 `1`；生产发布保持为空，确保 100% 空白零项目初始化 |
+| `GITHUB_TOKEN` / `GITLAB_TOKEN` / `GITEE_TOKEN` / `GITEA_TOKEN` | 空 | 可选：用于工作台在线只读直连浏览远端私有 Git 仓库文件树 |
+| `GIT_WEBHOOK_SECRET` | 空 | 可选：GitHub `X-Hub-Signature-256` / GitLab `X-Gitlab-Token` PR Webhook 验签密钥 |
 
 ---
 
-### 方式三：配置 Nginx / Caddy HTTPS 反向代理（公网或企业域名推荐）
+## 三、Nginx / Caddy HTTPS 反向代理配置（支持 SSE + Bridge + MCP）
 
-Ospec 同时使用 **SSE 实时事件流（`/api/events`）**、**Streamable HTTP MCP（`/mcp`）** 与 **反向桥接 WebSocket（`/api/bridge/ws`）**。配置 Nginx 时请务必关闭 SSE 缓冲并放行 WebSocket Upgrade：
+生产团队环境强烈建议启用 HTTPS（确保手机 PWA 安装、语音听写与剪贴板 API 完整可用）：
 
+### Caddy（自动申请 Let's Encrypt 证书，最简配置）
+```caddyfile
+ospec.your-company.com {
+    reverse_proxy 127.0.0.1:3456 {
+        flush_interval -1
+    }
+}
+```
+
+### Nginx（关闭缓冲以保障实时 AI 流式卡片与 SSE 低延迟）
 ```nginx
 server {
     listen 443 ssl http2;
     server_name ospec.your-company.com;
 
-    ssl_certificate     /etc/nginx/ssl/fullchain.pem;
-    ssl_certificate_key /etc/nginx/ssl/privkey.pem;
+    ssl_certificate     /etc/ssl/certs/ospec.pem;
+    ssl_certificate_key /etc/ssl/private/ospec.key;
 
-    # 1. 跨机反向桥接 WebSocket 通道
-    location /api/bridge/ws {
+    client_max_body_size 32m;
+
+    location / {
         proxy_pass http://127.0.0.1:3456;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_set_header Host $host;
-        proxy_read_timeout 3600s;
-    }
-
-    # 2. SSE 实时日志与看板推送（必须关闭缓冲）
-    location /api/events {
-        proxy_pass http://127.0.0.1:3456;
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        proxy_set_header Host $host;
-        proxy_buffering off;
-        proxy_cache off;
-        chunked_transfer_encoding off;
-        proxy_read_timeout 3600s;
-    }
-
-    # 3. Web UI、REST API 与 /mcp
-    location / {
-        proxy_pass http://127.0.0.1:3456;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+
+        # 关键：关闭代理缓冲，确保 SSE (/api/events) 与流式输出零卡顿
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 3600s;
     }
 }
 ```
 
-若使用 **Caddy**，仅需两行即可自动签发 HTTPS 并原生透传 SSE 与 WebSocket：
+---
 
-```caddyfile
-ospec.your-company.com {
-    reverse_proxy 127.0.0.1:3456
-}
-```
+## 四、团队 4 级 RBAC 角色、专属密码与会话/令牌即时吊销
+
+首次打开部署好的团队工作台后，按 `⌘/Ctrl + ,` 打开 **全局设置中心 → 人员与登录权限**：
+
+1. **开启团队登录门禁并设置管理员个人密码**：
+   - 支持设置团队初始口令并为每个成员创建独立账号（`scrypt` 随机盐哈希存储）。
+   - **防共享口令接管机制**：任何账号（尤其是 `owner` 与资深成员）一旦设置了**个人专属密码**，公共初始 `teamPassword` 将立即禁止登录该账号，彻底杜绝内部共享初始口令越权登录管理员。
+2. **4 级 RBAC 权限矩阵**：
+   | 角色 | 核心权限范围 | 安全限制 |
+   | :--- | :--- | :--- |
+   | **`owner`（管理员）** | 全部权限：开关鉴权、管理所有角色（含其他 Owner）、删除项目、全库备份还原 | 最高权限 |
+   | **`maintainer`（维护者）** | 新建/配置项目、拍板手动门禁、合入分支、保存全局模板、晋升全局知识、审批知识提案、配置通知渠道 | **禁止**修改或重置任何 `owner` 账号密码与属性 |
+   | **`member`（协作成员）** | 拆单建单、抢单领单、通过本人工作站 Bridge 运行 AI、提交产物、提报知识草稿、**自助修改个人密码** | 禁止篡改自身人天单价/并发配额、禁止配置全局 Webhook（查看时自动脱敏密钥） |
+   | **`viewer`（只读观察）** | 只读查看总览、DAG 画布、看板、文件与 Git Diff | 禁止一切写操作、禁止注册工作站 Bridge、禁止签发写权限 PAT、不接收 `request_secret` 弹窗 |
+3. **可视化 PAT 个人访问令牌（`rd_pat_...`）与即时联动失效**：
+   - 在「人员与登录权限」底部可直接为成员或外部 Agent 签发限定 Scope（`tasks:read` / `tasks:plan` / `tasks:execute` / `kb:read` / `kb:propose` / `repos:read`）与项目白名单的 PAT（明文仅展示一次，库内仅存 SHA-256）。
+   - **离职 / 禁用 / 降权毫秒级断连**：当某成员被删除、禁用或降级为 `viewer` 时，服务端立即清除其 `workspace_sessions` 登录态、踢下线活跃工作站 Bridge，并吊销或动态剥离其名下所有 PAT 的写权限，前端收到 `401` 自动退回登录页。
 
 ---
 
-## 第二部分：服务器首次上线安全与人员权限初始化
+## 五、团队成员接入：个人工作站 Bridge 严格隔离机制
 
-部署完成后，**无需重启容器或修改服务器环境变量**，直接在浏览器完成安全锁开启：
+每位开发者只需在自己电脑上配对一次：
 
-1. 打开 `https://ospec.your-company.com`（或 `http://<服务器IP>:3456`）；
-2. 点击左侧导航 **「连接与设置 → 人员与登录权限」**；
-3. **设置口令并开启登录锁**：
-   - 先为管理员本人设置独立 `@登录账号`（如 `linzhiyuan`）与个人加密密码，或设置 **「团队共享初始口令」**；
-   - 点击开启 **「团队账号登录鉴权」**（系统内置防锁死校验，开启后所有未登录会话立即失效，必须凭账号口令登录）；
-4. **添加团队成员与分配四级 RBAC 角色**：
-   - **管理员 (`owner`)**：人员与密码管理、安全策略开关、项目删除与全部门禁审批；
-   - **维护者 (`maintainer`)**：立项、手动门禁审批、代码分支合并、维护 SOP 模板库；
-   - **协作成员 (`member`)**：拆单建单、抢单开发、提交测试证据与评论协作；
-   - **只读观察 (`viewer`)**：产品/管理层只读查看进度、文档与代码 Diff；
-5. 在成员行右侧可直接点击 **「复制配对命令」** 发给对应同事。
+### 方式 1：使用 Ospec 桌面客户端零 CLI 配对
+打开桌面端 → 顶部/设置切换至 **「连接团队云端中转服」** → 输入 `https://ospec.your-company.com`、个人账号与密码 → 客户端通过内置原生 `fetch` 直接完成安全配对并建立工作站连接（无需本机额外安装 CLI）。
 
----
-
-## 第三部分：团队成员电脑安装 CLI 与全局 Skill 并连入服务器
-
-每位开发人员在自己的开发电脑（macOS / Windows / Linux，要求 Node.js `>= 18`）上只需依次执行以下 **3 步**：
-
-### 第 1 步：全局安装 Ospec CLI
-
+### 方式 2：使用 CLI 配对并常驻自启
 ```bash
-npm install -g @clawplays/ospec-cli
-ospec --version
-```
+# 在本地项目目录执行配对（自动绑定当前成员在该项目的本机路径并注册后台 Bridge）
+cd ~/work/core-service
+ospec connect https://ospec.your-company.com --member "lin" --password "YourPersonalPassword"
 
-### 第 2 步：一键安装全平台全局 AI Skill
-
-```bash
-ospec skill install --all
-ospec skill status --all
-```
-
-该命令会自动将 `ospec-workbench` 协同与拆单技能安装到成员本机所有主流 AI 编程工具：
-- **OpenAI Codex**：`~/.codex/skills/ospec-workbench`
-- **Claude Code**：`~/.claude/skills/ospec-workbench`
-- **Antigravity / Gemini CLI**：`~/.gemini/config/skills/ospec-workbench`
-- **Cursor**：`~/.cursor/skills/ospec-workbench`
-
-> 若只需为单个客户端安装，也可执行 `ospec skill install-claude`、`ospec skill install-codex`、`ospec skill install-agy` 或 `ospec skill install-cursor`。
-
-### 第 3 步：一键直连远端服务器（桌面客户端或命令行实名配对）
-
-- **使用桌面客户端直连团队云端服**：
-  ```bash
-  ospec desktop --cloud https://ospec.your-company.com
-  ```
-- **或进入本地业务 Git 仓库目录（或先用 `--host-only` 仅绑定开发机）执行配对命令**：
-
-```bash
-# 方式 A：尚未进入项目目录时，仅把当前开发机绑定到你的云端账号并启动后台常驻桥接：
-ospec connect https://ospec.your-company.com \
-  --member "suwan" \
-  --password "<你的个人密码或团队初始口令>" \
-  --host-only
-
-# 方式 B：在本地项目目录一次完成「账号配对 + 项目绑定 + 后台个人桥接启动」：
-cd /path/to/your-project
-ospec connect https://ospec.your-company.com \
-  --member "suwan" \
-  --password "<你的个人密码或团队初始口令>" \
-  --name "核心交易系统" \
-  --industry saas
-
-# 方式 C：只有远端 Git 地址时，一键克隆（自动识别本机代理）并关联服务器项目：
-ospec clone https://github.com/your-org/core-trade.git ./core-trade --branch main --industry saas
-```
-
-执行成功后会自动完成三件事：
-1. **私密身份凭据落盘本机**：成员专属访问凭据持久化写入成员自己电脑的 `~/.ospec/credentials.json`（权限隔离，绝不污染 Git 仓库）；
-2. **自动启动个人开发机常驻桥接（「谁登录网页，就调用谁的电脑」）**：后台守护进程自动上线，即使电脑关机重启，下次在任意终端或 AI 客户端运行任意 `ospec` 命令（如 `ospec status`、`ospec work next`）也会静默自动唤醒重连；
-3. **项目非敏感配置与四层活知识库初始化**：在项目目录写入无密钥的 `.ospec/project.json`；若是无知识库的存量项目执行 `ospec kb init` 即可 1 秒生成 100% 模块覆盖的四层知识库，若已有其他工作流规则执行 `ospec kb migrate --apply` 即可无损迁入。
-
-验证连通与知识库状态：
-
-```bash
-ospec status
+# 查看或管理本机常驻 Bridge 状态
 ospec bridge status
 ```
 
+### 跨成员安全隔离保障
+- **严禁跨成员回退穿透（`strictActorIsolation`）**：成员 B 远程登录时，若成员 B 自己的电脑未开启 Bridge，工作台会明确提示成员 B 本机离线，**绝不会**回退调用成员 A 电脑上的 Bridge，也绝不会暴露服务器宿主机的本地 `.ospec/` 或源码目录。
+- **防 `bridgeId` 抢占与项目作用域锁死**：禁止跨成员覆写他人 `bridgeId`（`403 BRIDGE_ID_CONFLICT`）；单项目级 PAT 禁止注册 `'*'` 通配项目 Bridge 或提报全局级知识提案；未显式开启 `allowRunner` 的只读 Bridge 永久拒绝执行 `runner.spawn`。
+
 ---
 
-## 第四部分：跨机协同日常实操与常驻桥接管理（`ospec bridge`）
+## 六、IM 通知与 Git PR Webhook 接入
 
-接入完成后，团队即可进入高效协同闭环：
-
-1. **架构师 / 主程双轨规划拆单**：
-   - 日常小改动执行 `ospec plan change`；大型里程碑执行 `ospec plan spec docs/spec.md` 一键生成 `L1 → L2 → L3` 任务树与 DAG 波次（`ospec plan waves`），在网页 **2D 无限画布** 审视全局依赖。
-2. **成员多 AI 客户端零拷贝 Worktree 并发开发**：
-   - 成员登录网页点击波次并发派发（直接路由至该登录成员自己的开发机本地 CLI，零拷贝共享 `node_modules`），或在本地 AI 客户端通过 `ospec work next` 原子抢单、`ospec work radar` 检查文件冲突雷达、`ospec work done` 回传证据、`ospec work evaluate [--cross]` 独立盲审。
-3. **个人开发机桥接守护管理（`ospec bridge`）**：
-   ```bash
-   ospec bridge status               # 查看当前后台常驻桥接 PID 与在线状态
-   ospec bridge start --read-only    # 切换为仅允许浏览文件树与 Git Diff 的只读桥接模式
-   ospec bridge stop                 # 手动停止后台桥接守护进程
-   ```
-4. **行级 Diff 规则自进化、门禁审批与备份容灾**：
-   - 维护者在网页端查看彩色 Git Diff，行级打回批注可一键升格为 `.ospec/rules.md` 永久防呆规则；通过后一键合入主分支并解锁手动门禁；支持飞书 / 钉钉 / 企业微信 / Slack Webhook 推送及工作区全量 JSON 快照导出。
-5. **Apple iOS / Android 移动端安全配对（6 位一次性 PIN + 扫码免输密码）**：
-   - 在桌面客户端或 Web 工作台进入 **「设置 → 环境与中转服」** 点击生成 **6 位一次性配对 PIN 与二维码**（10 分钟过期、配对即销毁）；用 iPhone / iPad / Android 手机打开 **Ospec Mobile** 扫码或输入 PIN 即可在手机端随时随地进行多对话监控、手动门禁拍板、行级 Diff 审查与单次内存级安全凭据输入。
-6. **跨操作系统（Windows + macOS + Linux / WSL2）混合团队无冲突协同**：
-   - 同一云端项目下，Windows 成员（如 `E:\Project\core-trade`）、macOS 成员（如 `~/code/core-trade` 或 `/Users/suwan/code/core-trade`）与 Linux 成员（如 `/home/zhouye/core-trade`）各自绑定本机路径后，服务端通过 `project_member_paths` 按登录账号独立映射并在客户端维护 `~/.ospec/project-paths.json`，网页文件预览、知识库读写、Git 克隆/拉取（自动适配 Windows 注册表、macOS `scutil --proxy` 与 Linux `http_proxy`/`gsettings` 代理）及 AI 波次派发始终精准命中当前登录成员自己的操作系统目录。
+- **IM 群机器人通知**（`owner` / `maintainer` 在设置 → 通知渠道配置）：支持 **飞书**、**钉钉**、**企业微信** 与 **通用 JSON Webhook**，可按事件订阅（手动门禁待拍板、门禁驳回/通过、任务阻塞、高危风险升级、AI 任务完结）。
+- **GitHub / GitLab PR Webhook**：
+  - 回调地址：`POST https://ospec.your-company.com/api/webhooks/github` 或 `/api/webhooks/gitlab`
+  - 配置 `.env` 中的 `GIT_WEBHOOK_SECRET` 后自动完成 HMAC-SHA256 / Token 验签，PR 合并或状态更新将实时同步至关联任务单与执行会话。

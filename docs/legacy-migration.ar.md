@@ -2,7 +2,7 @@
 
 [English](legacy-migration.md) | [中文](legacy-migration.zh-CN.md) | [日本語](legacy-migration.ja.md) | **العربية**
 
-يشرح هذا الدليل كيفية ربط المشاريع البرمجية القائمة (حتى لو لم تحتوِ على أي وثائق عبر `ospec kb init` أو سحب المجلد إلى عميل سطح المكتب) أو ترحيل قواعد العمل من Claude Code / Codex / Cursor / OpenSpec / Spec-Kit / ADR / OSpec 1.x-3.x عبر `ospec kb migrate --apply` إلى منصة **Ospec 4.0** دون تعديل هيكل الكود ودون فقدان أي سجلات.
+يشرح هذا الدليل كيفية ربط المشاريع البرمجية القائمة (حتى لو لم تحتوِ على أي وثائق عبر `ospec kb init` أو سحب المجلد إلى عميل سطح المكتب) أو ترحيل قواعد العمل من Claude Code / Codex / Cursor / OpenSpec / Spec-Kit / ADR / OSpec 1.x-3.x عبر `ospec kb migrate --apply` إلى منصة **Ospec 4.1** دون تعديل هيكل الكود ودون فقدان أي سجلات.
 
 ---
 

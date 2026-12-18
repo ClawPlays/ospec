@@ -1,146 +1,109 @@
-# New Project Setup, Existing Repo Onboarding & Cross-Workflow KB Migration Guide
+# New Project Setup, Existing Repo Onboarding, Zero-`.md` Team Memory & KB Migration Guide
 
-**English** | [中文](legacy-migration.zh-CN.md)
+**English** | [简体中文](legacy-migration.zh-CN.md) | [Back to Main README](../README.md)
 
-Whether you are **starting a brand-new project from scratch**, onboarding a **brownfield codebase with zero documentation**, or migrating existing rules and specs from **Claude Code (`CLAUDE.md`), Codex (`AGENTS.md`), Cursor (`.cursor/rules/*.mdc`), GitHub Copilot, Antigravity (`GEMINI.md`), Windsurf/Cline, OpenSpec (`openspec/`), Spec-Kit (`specs/`), ADRs, or OSpec 1.x/2.x/3.x**, this guide walks through the verified end-to-end workflows in **Ospec 4.0**.
-
----
-
-## 1. Starting a Brand-New Project (Greenfield 0-to-1 Workflow)
-
-### Step 1: Start Local Workbench or Pair with Your Team's Cloud Workbench
-
-- **Single-Machine / Solo Studio Mode (Desktop Client Recommended)**:
-  ```bash
-  # Launch the native Ospec 4.0 Desktop Client (or `ospec server start` for headless web daemon on http://localhost:3456, Node.js >= 22.5)
-  ospec desktop
-
-  # Drag & drop any folder onto the Desktop Left Sidebar, or initialize from the terminal:
-  mkdir my-new-app && cd my-new-app
-  git init
-  ospec init . --name "NextGen SaaS" --industry saas --workbench http://localhost:3456
-  ```
-- **Multi-Developer Cloud / Intranet Server Mode ("Whoever Logs In Uses Their Own Workstation")**:
-  ```bash
-  mkdir my-new-app && cd my-new-app
-  git init
-  # One command: pair member identity + create/bind project + start personal workstation bridge daemon
-  ospec connect https://ospec.your-team.com --member <username> --password "<password>" --name "NextGen SaaS" --industry <saas|erp|game|miniapp>
-  ospec kb init
-  ```
-  > Tip: You can also create the project first in the Web UI from one of the 4 built-in **`v4.0` 5-stage traditional SDLC templates** (*Full-Stack SaaS, Enterprise ERP, Mobile/Mini-Program, Game Engineering*), then run `ospec connect` in your local folder to bind automatically.
-
-### Step 2: 4-Layer Progressive Living Knowledge Base (90%+ Token Savings at Scale)
-
-`ospec init` / `ospec kb init` creates a clean, zero-boilerplate 4-layer progressive knowledge architecture:
-
-| Layer | Files & Paths | Read Policy | Purpose |
-| :--- | :--- | :--- | :--- |
-| **L0 Always-Read** | `.ospec/rules.md`<br>`.ospec/architecture.md`<br>`.ospec/for-ai/routing.md` | **Always loaded** (`≤ 150` lines per doc) | Project-specific redlines, mandatory build/test commands, tech stack & module map, dual-track routing |
-| **L1 Living Index** | `docs/project/feature-catalog.md`<br>`.ospec/index.json` | **Consult index first** (never dump full KB) | Auto-generated 1-row-per-feature pointer catalog & `#Lstart-Lend` section inverted index |
-| **L2 On-Demand Domain** | `.ospec/modules/<module>.md`<br>`.ospec/api.md` · `.ospec/decisions.md`<br>`docs/specs/*.md` | **Sliced on demand by `affects:` code path** | Declares YAML `affects: [src/...]`; editing bound code automatically attaches **`Docs Obligations`** |
-| **L3 Sleeping Archive** | `.ospec/records/*.md`<br>`changes/archive/**` | **Sleeping (`0 Tokens` by default)** | Confirmed milestone & change closeout records; queried only when investigating historical root causes |
-
-### Step 3: Pick Your Track — Quick `Change` vs Multi-Wave `Goal`
-
-- **Track A — Quick `Change` (Bugfixes / Small Enhancements `≤ 1 day`)**:
-  ```bash
-  ospec plan change "Add passkey quick-login support" --affects src/auth/login.ts,src/ui/LoginForm.tsx --verify "npm test"
-  ```
-- **Track B — Full `Goal` (New Milestones / Multi-Module Epics)**:
-  Write a structured Spec Markdown (`0 / 2 / 4`-space list indent = `L1 Epic / L2 Subsystem / L3 Atomic Worktree Leaf`, supporting `[P0|P1|P2]`, `[1.5d]`, `[dep:1]`, `[手动门禁]`, backtick `` `fileRefs` ``, or `@files(...)`):
-  ```bash
-  ospec plan spec docs/spec-v1.md --preview   # Preview stages, L1-L3 tree, waves & critical path
-  ospec plan spec docs/spec-v1.md             # Atomically create stages, L1-L3 tree, DAG edges & gates
-  ospec plan waves                            # Inspect topological parallel waves (Wave 1..N) & CPM speedup
-  ```
-  In the Web UI (**Progress & Tasks → DAG Topology**), inspect dependencies on the **2D Infinite Canvas** (left-click drag-to-pan anywhere, cursor-anchored wheel zoom, *Focus Unfinished*, and *Fullscreen*).
-
-### Step 4: Zero-Copy Worktree Execution, Independent Evaluation & L3 Archive
-
-1. **Parallel Execution**: Dispatch waves from the Web UI or run `ospec work next` across multiple AI sessions. Isolated Git Worktrees **zero-copy symlink/junction `node_modules` / `.venv`** (0s install, 0 disk bloat). Check multi-developer overlap anytime via `ospec work radar`.
-2. **Docs Sync + Decoupled `Evaluator`**:
-   ```bash
-   ospec work done --cmd "npx tsc --noEmit && npm test" --summary "Implemented & updated bound L2 module docs"
-   ospec work evaluate <taskCode> [--cross]   # Checks rules, hygiene, Docs Obligations + optional cross-CLI blind review
-   ```
-3. **Line-Level Diff Review & Rule Self-Evolution**: Add line-level rework comments on the colored Git Diff and check **"Promote to Guardrail Rule"** to append lessons directly into `.ospec/rules.md`, then merge the branch in 1 click.
-4. **Milestone Closeout**: Run `ospec plan archive --track <goal|change> --title "..."` to archive completed tasks into L3 `.ospec/records/` and rebuild the L1 index.
+This guide covers step-by-step workflows in **Ospec 4.1** for **starting a brand-new project**, **onboarding an existing repository that has no knowledge base**, **keeping business repos 100% `.md`-free via the Team Backend Memory Hub**, and **migrating rules/specs non-destructively from 10 external AI workflows**.
 
 ---
 
-## 2. Onboarding an Existing Project & Handling Repositories with ZERO Knowledge Base
+## 1. Starting a Brand-New Project (0-to-1)
 
-When onboarding an existing repository, **never restructure existing source folders and never re-enter years of already-completed historical features as tasks**.
+### Option A: Zero-Command GUI Onboarding (Recommended)
+1. Launch `ospec desktop` (or open `http://127.0.0.1:3456`).
+2. **Drag and drop your new folder directly onto the Left Sidebar**, or press `⌘/Ctrl + Shift + O` (`+ → Open Local Folder`).
+3. Pick one of the 4 built-in 5-stage industry SOP blueprints (`SaaS`, `ERP`, `Mini-App`, `Game`) or start blank:
+   - **Unborn (`0`-Commit) Git Repo Safety**: Even if your folder only ran `git init` with zero commits yet, Ospec safely resolves the unborn branch name, merges staged + working-tree diffs, and enforces `GIT_UNBORN_HEAD` protection so single-file reverts never accidentally delete uncommitted source files.
+   - Selecting an industry template atomically creates stages, `L1 → L2 → L3` task trees, dependencies, and manual review gates.
 
-### 2.1 Two Zero-Intrusion Ways to Connect an Existing Repo
+### Option B: CLI Initialization
+```bash
+ospec server start
 
-- **Option A: Local Repository Already on Your Disk (1-Second Desktop Drag-and-Drop or CLI)**
-  - **Desktop Drag-and-Drop**: Drag any existing project folder directly onto the **Ospec Desktop Left Project Sidebar** to bind and detect its tech stack in 1 second;
-  - **Or via CLI**:
-    ```bash
-    cd /path/to/existing-repo
-    # Writes only secret-free .ospec/project.json (alias: ospec bind)
-    ospec connect https://ospec.your-team.com --member <username> --password "<password>" --name "Order Core" --industry erp
-    ```
-- **Option B: Remote Git URL Only (Zero-Clone Online Browsing or 1-Click Clone)**
-  - **CLI 1-Command Clone + Bind** (auto-detects local Git/system HTTP proxy):
-    ```bash
-    ospec clone https://github.com/your-org/existing-repo.git ./existing-repo --branch main --industry saas
-    ```
-  - **Web UI Zero-Clone Mode**: Click **"+ New Project → Import from Remote Git Repository"** to browse remote file trees, 4-layer knowledge docs, and `#Lstart-Lend` slice retrieval directly online without cloning; click **"Clone to My Computer"** anytime to pull onto your workstation via your personal bridge.
+mkdir my-new-app && cd my-new-app
+git init -b main
+ospec init . --name "Nebula SaaS" --industry saas --workbench http://127.0.0.1:3456
+```
 
-### 2.2 When the Existing Project Has NO Knowledge Base (`ospec kb init`)
+---
 
-If your existing codebase has zero documentation (`ospec kb audit` reports `0%` coverage), run one command in the project root:
+## 2. Onboarding an Existing Repository (Local Folder or Remote Git)
 
+> **Golden Rule**: When onboarding an existing codebase, **never backfill completed historical tasks**. Treat the current repo state as your baseline and only plan `Change` or `Goal` tasks for new features, refactors, or bug fixes.
+
+### 1. Existing Local Repository
+- **GUI**: Drag the folder onto the Left Sidebar—Ospec automatically detects the tech stack, package manager, and verification scripts.
+- **CLI**:
+  ```bash
+  cd /path/to/existing-repo
+  # Solo local workbench
+  ospec connect http://127.0.0.1:3456 --name "Core Order Service" --industry erp
+
+  # Or Team Cloud Server (binds your per-member local path and starts your Personal Workstation Bridge)
+  ospec connect https://ospec.your-company.com --member "<username>" --password "<password>" --name "Core Order Service" --industry erp
+  ```
+
+### 2. Remote Git Repository Only
+```bash
+# Auto-detects system proxy, clones, and binds the project
+ospec clone https://github.com/your-org/existing-repo.git ./existing-repo --branch main --industry saas
+```
+You can also bind a GitHub / GitLab / Gitee / Gitea URL directly in Project Settings to browse remote files read-only without a server clone.
+
+---
+
+## 3. What If an Existing Project Has NO Knowledge Base? (Two Modes)
+
+Many legacy repositories have zero documentation—and many teams want to keep their Git history **100% clean without adding AI `.md` files**. Ospec 4.1 supports two complementary modes:
+
+### Mode A: Zero-`.md` Repository Pollution — Team Backend Semantic & Bi-Temporal Memory Hub (Recommended for Teams)
+You do **not** need to create any `.md` files inside your Git repository:
+1. **Centralized on the Workbench Backend**: Every project gets a dedicated `SQLite FTS5 BM25 + Local 3-Tier Content-Addressed Vector Embedding + 2-Hop Symbol/Pitfall Graph + Bi-Temporal Evolution` memory store on the server.
+2. **Initial Code Symbol Sync**:
+   - Local / Bridged Workstation: Click Sync in the **Knowledge Base** tab or call MCP `ospec_memory_sync_workspace({ projectId })` for sub-second incremental `mtime + size + sha256` symbol indexing.
+   - Remote Without Server Clone: Push changed files via `POST /api/projects/:id/memory-sync` or `ospec_memory_sync_workspace({ projectId, files: [{ path, content }] })` to populate the 2-hop symbol graph remotely.
+3. **Real-Time Team Learning**:
+   - Platform docs created or promoted in the UI (or approved from AI proposals) are indexed into semantic memory immediately.
+   - AI Agents and teammates record architectural decisions (`decision`), root-cause fixes (`bug_fix`), review guardrails (`review_lesson`), and rules (`l0_rule`) via `ospec_memory_record_lesson` / `ospec_memory_distill_task`.
+   - Repeated findings reinforce (`REINFORCE`), while changed thresholds or polarities automatically supersede older rules bi-temporally (`SUPERSEDE`), keeping your Git repo 100% `.md`-free.
+
+### Mode B: Repo-Versioned `.ospec/` 4-Layer Progressive Knowledge Base (1-Second Scan)
+If you prefer Markdown specs versioned alongside code in Git PRs:
 ```bash
 ospec kb init
+ospec kb audit
 ```
-*(Or click **"⚡ Scan Code to Bootstrap KB"** inside the Web UI **Project Files & Knowledge Base** tab.)*
-
-In under 1 second, `ospec kb init` non-destructively scans your codebase and:
-1. **Auto-Detects Tech Stack & Verification Commands**: Inspects `package.json` (`pnpm/yarn/bun/npm`, React/Vue/Next/Three.js/Hono/Express/NestJS/Prisma/Vitest/Playwright, etc.), `tsconfig.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `pom.xml`, Unity/Godot configs, and `README.md` to generate **L0** `.ospec/rules.md` and `.ospec/architecture.md` (`≤ 150` lines).
-2. **Scaffolds `affects:`-Bound L2 Module Specs from Real Source Folders**: Walks `src/*`, `server/*`, `shared/*`, `app/*`, `packages/*`, and `lib/*`, extracts top exported functions/classes/interfaces, and creates `.ospec/modules/<area>.md` with `affects: [<area>]` — taking **`ospec kb audit` structural coverage from `0%` → `100%` immediately**.
-3. **Builds the L1 Living Catalog & Inverted Index**: Generates `docs/project/feature-catalog.md` and `.ospec/index.json` and syncs to Workbench search.
-4. *(Optional)* Enrich domain invariants with a 1-sentence AI prompt:
-   ```text
-   I ran ospec kb init to scaffold our 4-layer KB. Please inspect the core entrypoints and enrich .ospec/modules/*.md and .ospec/rules.md with critical legacy API compatibility, transaction invariants, and state-machine constraints, then run ospec kb index.
-   ```
+`ospec kb init` scans manifests (`package.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`) and source modules in 1 second to generate:
+- **`L0` Always-Read (`≤ 150` lines/file)**: `.ospec/rules.md`, `.ospec/architecture.md`, `.ospec/for-ai/routing.md`
+- **`L1` Living Index**: `docs/project/feature-catalog.md`, `.ospec/index.json`
+- **`L2` Path-Bound Module Slices**: `.ospec/modules/*.md`, `.ospec/api.md`, `.ospec/decisions.md` with `affects:` globs and automatic Layer-0 `Docs Obligations` checks
+- **`L3` Sleeping Archive**: `.ospec/records/*.md` (0 default context tokens)
 
 ---
 
-## 3. Migrating Knowledge Bases from Other AI Workflows (`ospec kb migrate`)
+## 4. Non-Destructive Migration from 10 External Workflows
 
-Already have instructions or specs from another AI coding tool or spec framework? Ospec's built-in **Cross-Workflow KB Migrator** converts **10 popular formats** into Ospec's 4-layer progressive KB **non-destructively** (`100%` preserving your original files) while keeping L0 under the 150-line budget.
+If your repo already uses rules from another AI coding tool or spec framework, **never delete or manually copy-paste them**. Ospec imports all 10 formats while leaving original files 100% untouched:
 
-### 3.1 Automatic Mapping Across 10 External Workflows
-
-| Source Workflow | Detected Files | Target Ospec 4.0 Layer & Smart Conversion |
+| Source Workflow | Auto-Detected Files | Migration Mapping |
 | :--- | :--- | :--- |
-| **Claude Code** | `CLAUDE.md`, `.claude/CLAUDE.md`<br>`.claude/rules/*.md` (`paths:`) | Distills top 45 lines into **L0** `.ospec/rules.md`; splits overflow details into **L2** `.ospec/modules/claude-guide.md`; converts scoped `paths:` globs into `affects:`-bound **L2** `.ospec/modules/claude-*.md` |
-| **Codex / Universal** | `AGENTS.md`, `AGENT.md` | Merges core rules into **L0** `.ospec/rules.md` (overflow split to **L2** `agents-guide.md`) |
-| **Cursor** | `.cursorrules`<br>`.cursor/rules/*.mdc` / `*.md` | Parses `.mdc` frontmatter: `alwaysApply: true` → **L0** `.ospec/rules.md`; scoped `globs:` (e.g. `src/ui/**/*.tsx`) → **L2** `.ospec/modules/cursor-*.md` with `affects: [src/ui]` |
-| **Antigravity / Gemini** | `GEMINI.md`, `.gemini/GEMINI.md`<br>`.agent(s)/rules/*.md` | Root rules → **L0** `.ospec/rules.md`; scoped rules → **L2** `.ospec/modules/agy-*.md` |
-| **GitHub Copilot** | `.github/copilot-instructions.md`<br>`.github/instructions/*.instructions.md` | Global instructions → **L0** `.ospec/rules.md`; `applyTo: "src/api/**"` → **L2** `.ospec/modules/copilot-*.md` (`affects: [src/api]`) |
-| **Windsurf / Cline / Roo** | `.windsurfrules`, `.clinerules`<br>`.windsurf/rules/*.md`, `.roo/rules/*.md` | Root rules → **L0** `.ospec/rules.md`; directory rules → **L2** `.ospec/modules/editor-*.md` |
-| **OpenSpec** | `openspec/project.md`, `openspec/AGENTS.md`<br>`openspec/specs/<domain>/spec.md`<br>`openspec/changes/archive/<slug>/**` | `project.md` → **L0** `.ospec/architecture.md`; `specs/<domain>/spec.md` → **L2** `.ospec/modules/<domain>.md` (auto-matching `src/<domain>` `affects:`); archived changes → **L3** `.ospec/records/openspec-<slug>.md` (0-token sleeping) |
-| **GitHub Spec-Kit** | `.specify/memory/constitution.md`<br>`specs/<feature>/spec.md` + `plan.md` | `constitution.md` → **L0** `.ospec/rules.md`; feature `spec.md` + `plan.md` summary → **L2** `.ospec/modules/spec-<feature>.md` with auto-inferred `affects:` |
-| **ADRs** | `docs/adr/*.md`, `doc/adr/*.md`<br>`docs/architecture/decisions/*.md` | Consolidates all ADR summaries and source pointers into **L2** `.ospec/decisions.md` |
-| **OSpec 1.x / 2.x** | `.ospec/docs/project/*.md`<br>`.ospec/for-ai/*.md`, `changes/archived/**` | Condenses multi-file 2.x boilerplate into lean **L0** `.ospec/architecture.md` & `.ospec/rules.md` while preserving all historical evidence & `[x]` items |
-
-### 3.2 Run the Migration in 3 Commands (or 1 Click in Web UI)
+| **Claude Code** | `CLAUDE.md`, `.claude/rules/**` | Core guardrails → `L0 rules.md`; long topics split into `L2 modules/` to protect the 150-line L0 budget |
+| **OpenAI Codex / OpenCode** | `AGENTS.md` | Build/test commands & global rules → `L0`; nested folder `AGENTS.md` → `L2` with inferred `affects:` |
+| **Cursor** | `.cursorrules`, `.cursor/rules/*.mdc` | Parses `.mdc` frontmatter `globs` directly into `affects:` bindings |
+| **Gemini CLI / Antigravity** | `GEMINI.md`, `.agents/rules/**` | Global rules → `L0`; domain guides → `L2` |
+| **GitHub Copilot** | `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | Maps `applyTo` path globs into `L2` slices |
+| **Windsurf / Cline / Roo Code** | `.windsurfrules`, `.clinerules`, `.roo/rules/**` | Categorized into `L0` rules and `L2` module guides |
+| **OpenSpec** | `openspec/project.md`, `openspec/specs/**`, `openspec/changes/**` | Architecture → `L0`; active specs → `L2`; archived changes → `L3 records/` |
+| **GitHub Spec-Kit** | `.specify/**`, `specs/**` | Constitution → `L0`; feature specs → `L2` |
+| **ADRs** | `docs/adr/*.md`, `doc/architecture/decisions/*.md` | Consolidated into `.ospec/decisions.md` (`L2`) & bi-temporal memory |
+| **Legacy OSpec 1.x / 2.x** | Legacy `.ospec/SKILL.md`, `.ospec/docs/**` | Upgraded cleanly to Ospec 4.1 4-layer index + Team Memory Hub |
 
 ```bash
-# 1. Dry-run preview (lists detected workflows, source -> target mappings & inferred affects; writes nothing)
+# 1. Dry-run preview (read-only)
 ospec kb migrate
 
-# 2. Apply non-destructive migration (converts docs, preserves originals, scaffolds any remaining uncovered code areas & builds L1 index)
+# 2. Apply non-destructively (original files remain untouched)
 ospec kb migrate --apply
 
-# 3. Verify 100% code-area coverage & progressive slice retrieval
+# 3. Verify L0 line budget (≤ 150 lines) and module coverage
 ospec kb audit
-ospec kb locate --file src/ui/Button.tsx
 ```
-
-> **Web UI Migration**: Open **Project Files & Knowledge Base** → click **"🔀 Migrate External Workflows"** to preview all detected mappings and apply in one click.

@@ -1,7 +1,7 @@
 {
   "name": "@clawplays/ospec-cli",
-  "version": "4.0.0",
-  "description": "Ospec 4.0 Desktop Client, CLI & Visual AI Collaboration IDE: 3-column infinite DAG canvas, zero-command folder onboarding, right AI command & live terminal dock, mid-run steering, live AB split preview, zero-API-key local CLI runner, and 4-layer living KB.",
+  "version": "4.1.0",
+  "description": "Ospec 4.1 Desktop Client, CLI & Visual AI Collaboration IDE: 2-6 pane multi-dialog split studio, centralized Team Semantic & Bi-Temporal Memory Hub (zero .md repo pollution), 28-tool MCP server, 2D infinite DAG canvas, live AB split preview, and multi-role Team RBAC.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
@@ -44,6 +44,7 @@
     "desktop/main.cjs",
     "desktop/preload.cjs",
     "desktop/package.json",
+    "desktop/README.md",
     "desktop/electron-builder.yml",
     "desktop/entitlements.mac.plist",
     "mobile/package.json",

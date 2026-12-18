@@ -1,7 +1,7 @@
-<h1><a href="https://ospec.ai/" target="_blank" rel="noopener noreferrer">Ospec 4.0</a></h1>
+<h1><a href="https://ospec.ai/" target="_blank" rel="noopener noreferrer">Ospec 4.1</a></h1>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@clawplays/ospec-cli"><img src="https://img.shields.io/badge/version-v4.0.0-CB3837?style=for-the-badge&logo=npm&label=ospec" alt="Ospec v4.0.0"></a>
+  <a href="https://www.npmjs.com/package/@clawplays/ospec-cli"><img src="https://img.shields.io/badge/version-v4.1.0-CB3837?style=for-the-badge&logo=npm&label=ospec" alt="Ospec v4.1.0"></a>
   <a href="https://www.npmjs.com/package/@clawplays/ospec-cli"><img src="https://img.shields.io/npm/dm/%40clawplays%2Fospec-cli?style=for-the-badge&logo=npm&label=downloads&cacheSeconds=300" alt="npm downloads"></a>
   <a href="https://github.com/clawplays/ospec/stargazers"><img src="https://img.shields.io/github/stars/clawplays/ospec?style=for-the-badge&logo=github" alt="GitHub stars"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/github/license/clawplays/ospec?style=for-the-badge&color=green" alt="License"></a>
@@ -36,9 +36,9 @@
 
 ---
 
-## Ospec 4.0 とは？
+## Ospec 4.1 とは？
 
-**Ospec 4.0**（`@clawplays/ospec-cli`）は、個人開発者とマルチ OS チーム向けの **API キー不要・ローカルファーストな AI エンジニアリングワークベンチ、CLI、デスクトップクライアント、モバイルコンパニオン** です。
+**Ospec 4.1**（`@clawplays/ospec-cli`）は、個人開発者とマルチ OS チーム向けの **API キー不要・ローカルファーストな AI エンジニアリングワークベンチ、CLI、デスクトップクライアント、モバイルコンパニオン** です。
 
 PC にログイン済みのローカル AI コーディング CLI（`Claude Code`、`OpenAI Codex`、`Antigravity / Gemini CLI`、およびプラグイン式外部 CLI）をそのまま呼び出し、実務開発を次のワークスペースで統合します：
 
@@ -56,7 +56,7 @@ PC にログイン済みのローカル AI コーディング CLI（`Claude Code
 > **動作要件**：CLI は Node.js `>= 18`、ローカル Web ワークベンチ（`ospec server start`）は Node.js `>= 22.5`（ネイティブ `node:sqlite` 使用）が必要です。パッケージ済み Electron デスクトップ版は内蔵ランタイムフォールバック（`ELECTRON_RUN_AS_NODE=1`）を備えています。
 
 ```bash
-# 1. Ospec 4.0 をグローバルインストール
+# 1. Ospec 4.1 をグローバルインストール
 npm install -g @clawplays/ospec-cli
 
 # 2. 管理スキル（ospec / ospec-workbench）を Claude Code / Codex / Antigravity / Cursor へ同期
@@ -71,7 +71,7 @@ ospec server start
 
 ---
 
-## Ospec 4.0 の主要機能
+## Ospec 4.1 の主要機能
 
 - **多並列 AI 対話スタジオ & 2–6 分割グリッド**：プロジェクト毎に複数スレッドを分離 **ゼロコピー Git Worktree**（または自動チェックポイント付きローカル作業ツリー）で並列実行。最大 6 画面の分割表示、JSONL 思考・ツール活動カード（Claude / Codex / Antigravity・Gemini / OpenCode）、ネイティブ CLI `--resume` / `--fork` 継続、ターン巻戻し・分岐、**実行中ステアリング**（停止→ブランチへ自動スナップショット→指示付き再実行）、`@file`・`/` コマンド、最大 6 ファイル添付（画像・コード・PDF/DOCX/XLSX）、音声入力、5 種の編集可能 AI ロール。
 - **API キー不要エンジン & プラグイン CLI & ライブクォータ**：コアランナー（`Claude Code`、`OpenAI Codex`、`Antigravity / Gemini CLI`）に加え、プリセット外部 CLI（`OpenCode`、`Aider`、`Qwen Code`、`Kimi Code CLI`、`Block Goose`、`Cursor Agent`）とカスタムプラグイン（`~/.ospec/agent-plugins.json`）、上流モデル自動同期・3 列モデル/推論/アクセス選択（お気に入り `Ctrl+1..9`）、ローカルログのみ参照するライブ使用量・クォータ表示（Codex 精密レート制限＋Claude / `agy` 集計）、Google Flow 向けゼロ API キー Chrome CDP MCP 連携。
@@ -109,7 +109,7 @@ ospec connect https://ospec.your-company.com --member "<username>" --password "<
 | :--- | :--- |
 | デスクトップクライアント起動（ローカル / クラウド両対応） | `ospec desktop [start\|status\|config]`（`--cloud <url>`） |
 | ローカルワークベンチの起動 / 状態 / 停止 / ログ | `ospec server start\|status\|stop\|logs` |
-| Ospec 4.0 新規プロジェクト初期化 | `ospec init [dir] --name "<name>" --industry <game\|saas\|erp\|miniapp>` |
+| Ospec 4.1 新規プロジェクト初期化 | `ospec init [dir] --name "<name>" --industry <game\|saas\|erp\|miniapp>` |
 | ワークベンチ接続 & リポジトリ紐づけ（別名 `ospec bind`） | `ospec connect [url] [--member <user> --password <pass>]` |
 | リモート Git クローン（自動プロキシ）& 紐づけ | `ospec clone <git-url> [dir] [--branch <branch>]` |
 | 接続状態・KB カバレッジ・ブリッジ確認 | `ospec status [--json]` |

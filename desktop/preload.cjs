@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('ospecDesktop', {
   isDesktop: true,
-  version: '4.0.0',
+  version: '4.1.0',
   platform: process.platform,
   pickFolder: () => ipcRenderer.invoke('ospec:pick-folder'),
   getPathForFile: (file) => {
@@ -32,5 +32,23 @@ contextBridge.exposeInMainWorld('ospecDesktop', {
     const listener = (_evt, action) => callback(action);
     ipcRenderer.on('ospec:menu-action', listener);
     return () => ipcRenderer.removeListener('ospec:menu-action', listener);
+  },
+  // Ospec 4.1 Native Built-in Multi-Tab Persistent Chromium Browser (T3-Style)
+  browserGetState: () => ipcRenderer.invoke('ospec:browser-get-state'),
+  browserOpenTab: (payload) => ipcRenderer.invoke('ospec:browser-open-tab', payload),
+  browserActivateTab: (tabId) => ipcRenderer.invoke('ospec:browser-activate-tab', tabId),
+  browserCloseTab: (payload) => ipcRenderer.invoke('ospec:browser-close-tab', payload),
+  browserNavigate: (payload) => ipcRenderer.invoke('ospec:browser-navigate', payload),
+  browserGoBack: (tabId) => ipcRenderer.invoke('ospec:browser-go-back', tabId),
+  browserGoForward: (tabId) => ipcRenderer.invoke('ospec:browser-go-forward', tabId),
+  browserReload: (tabId) => ipcRenderer.invoke('ospec:browser-reload', tabId),
+  browserToggleDevTools: (tabId) => ipcRenderer.invoke('ospec:browser-toggle-devtools', tabId),
+  browserSyncViewport: (payload) => ipcRenderer.invoke('ospec:browser-sync-viewport', payload),
+  browserCaptureScreenshot: (tabId) => ipcRenderer.invoke('ospec:browser-capture-screenshot', tabId),
+  onBrowserState: (callback) => {
+    if (typeof callback !== 'function') return () => undefined;
+    const listener = (_evt, state) => callback(state);
+    ipcRenderer.on('ospec:browser-state', listener);
+    return () => ipcRenderer.removeListener('ospec:browser-state', listener);
   },
 });

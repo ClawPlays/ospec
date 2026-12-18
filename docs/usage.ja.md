@@ -1,4 +1,4 @@
-# 使い方ガイド (Ospec 4.0)
+# 使い方ガイド (Ospec 4.1)
 
 [English](usage.md) | [中文](usage.zh-CN.md) | **日本語** | [العربية](usage.ar.md)
 

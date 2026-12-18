@@ -2,7 +2,7 @@
 
 [English](deployment.md) | [中文](deployment.zh-CN.md) | **日本語** | [العربية](deployment.ar.md)
 
-Ospec 4.0 Web ワークベンチ（`dist/workbench-app/`）は依存ゼロの単一バンドル（`server.mjs` + `public/`）として提供されており、**サーバー側に GPU や LLM API キーは一切不要**です。各メンバーは自分の PC を `ospec desktop --cloud` または `ospec connect` でペアリングし、ログインしたメンバー自身の開発機上のローカル AI CLI が呼び出されます（外出先からは6桁ワンタイム PIN で Apple iOS / Android モバイルアプリからも接続可能）。
+Ospec 4.1 Web ワークベンチ（`dist/workbench-app/`）は依存ゼロの単一バンドル（`server.mjs` + `public/`）として提供されており、**サーバー側に GPU や LLM API キーは一切不要**です。各メンバーは自分の PC を `ospec desktop --cloud` または `ospec connect` でペアリングし、ログインしたメンバー自身の開発機上のローカル AI CLI が呼び出されます（外出先からは6桁ワンタイム PIN で Apple iOS / Android モバイルアプリからも接続可能）。
 
 ---
 

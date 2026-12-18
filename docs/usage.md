@@ -1,144 +1,82 @@
-# Usage & Full CLI / MCP Reference
+# CLI Reference, 28-Tool MCP Manual & Gateway Scopes
 
-**English** | [中文](usage.zh-CN.md)
-
-Ospec 4.0 provides a complete **Desktop Client, Web Workbench & Multi-Agent Collaboration CLI (`desktop / init / connect / bind / clone / server / bridge / plan / work / kb / mcp / skill / status`)** while maintaining backward compatibility with classic single-repo commands (`change / goal / verify / finalize`). Every command below has been verified end-to-end against real projects.
+**English** | [简体中文](usage.zh-CN.md) | [Back to Main README](../README.md)
 
 ---
 
-## 1. Initialization, Project Binding & Remote Git Cloning
+## 0. Install or Upgrade to Exact Version
 
 ```bash
-# Initialize Ospec 4.0 4-layer living KB (.ospec/project.json + L0 rules/architecture/routing + L2 module scan + L1 index):
-ospec init [dir] [--name "<ProjectName>"] [--industry <game|saas|erp|miniapp>] [--summary "<Goal>"] [--workbench <url>]
-
-# Legacy OSpec 2.x full protocol shell (.skillrc + changes/active + SKILL.index.json):
-ospec init [dir] --legacy
-
-# Connect / bind existing repo (deduplicates by Git remote or slash-normalized local path; alias: ospec bind):
-ospec connect http://localhost:3456 --name "<ProjectName>" --industry <game|saas|erp|miniapp>
-ospec bind https://ospec.your-team.com --name "<ProjectName>"
-
-# Pair workstation to your cloud account & start detached personal bridge daemon without creating a project in cwd:
-ospec connect https://ospec.your-team.com --member "<username>" --password "<password>" --host-only
-
-# Clone a remote Git repo (auto-detecting local HTTP/HTTPS proxy) & bind to Ospec Workbench in 1 step:
-ospec clone <git-repo-url> [target-dir] [--branch <branch>] [--name "<ProjectName>"] [--industry <game|saas|erp|miniapp>]
-
-# Show live Workbench binding, progress, personal bridge PID, 4-layer KB coverage & collision radar:
-ospec status [dir] [--json]
+npm install -g @clawplays/ospec-cli@4.1.0
 ```
 
 ---
 
-## 2. Native Desktop Client, Server Daemon & Personal Bridge (`ospec desktop` / `ospec server` / `ospec bridge`)
+## 1. Ospec 4.1 CLI Command Reference
 
-```bash
-# Launch Ospec 4.0 Native Desktop Client (Windows / macOS arm64 & x64 / Linux, local or cloud relay mode):
-ospec desktop
-ospec desktop status [--json]
-ospec desktop config [--mode local|cloud] [--cloud-url https://ospec.your-team.com]
-
-# Pre-bundled Ospec Web Workbench daemon (requires Node.js >= 22.5):
-ospec server start [--port 3456] [--db <sqlite-path>]
-ospec server status [--port 3456] [--json]
-ospec server logs [--lines 40]
-ospec server stop [--port 3456]
-
-# Personal workstation bridge daemon (auto-wakes silently on any ospec command after reboot):
-ospec bridge start [--url <ospec-url>] [--allow-runner | --read-only]
-ospec bridge status [--json]
-ospec bridge stop
-```
+| Command Group | Subcommands & Flags | Purpose |
+| :--- | :--- | :--- |
+| **`ospec desktop`** | `ospec desktop [start\|status\|config] [--cloud <url>]` | Launch Desktop Client (Local ⇄ Cloud dual-mode) |
+| **`ospec server`** | `ospec server start\|status\|stop\|logs [--port 3456] [--db <path>]` | Start, inspect, stop, or tail logs of the Workbench daemon |
+| **`ospec init`** | `ospec init [dir] --name "<name>" --industry <game\|saas\|erp\|miniapp>` | Initialize a brand-new project with an industry SOP blueprint |
+| **`ospec connect`** | `ospec connect [url] [--member <user> --password <pass>] [--name <name>]` | Bind current repo to a Workbench (alias `ospec bind`); with `--member`, authenticates against a Team Server and registers your Personal Workstation Bridge |
+| **`ospec clone`** | `ospec clone <git-url> [dir] [--branch <branch>] [--industry <type>]` | Clone remote Git repo (auto-detecting system proxy) and bind project |
+| **`ospec status`** | `ospec status [--json]` | Inspect project binding, KB coverage, and Workstation Bridge status |
+| **`ospec skill`** | `ospec skill install\|status --all` (`install-claude\|codex\|agy\|cursor`) | Sync managed `ospec` and `ospec-workbench` skills to local AI clients |
+| **`ospec kb`** | `ospec kb init\|migrate\|list\|index\|audit\|locate\|read\|write\|promote` | 1-second KB scan, 10-format non-destructive migration, L0 budget audit, and slice read/write |
+| **`ospec plan`** | `ospec plan change\|spec\|stage\|task\|batch\|waves\|artifacts\|archive` | `Change × Goal` planning: quick changes, Spec-to-DAG `L1→L2→L3` compilation, wave preview, and L3 archiving |
+| **`ospec work`** | `ospec work list\|next\|claim\|packet\|heartbeat\|done\|release\|block\|evaluate\|handoff\|radar` | Collision radar, priority task claiming, TaskPacket fetch, lease heartbeats, submission, blind evaluation, and cross-client handoff |
+| **`ospec bridge`** | `ospec bridge start\|status\|stop` | Manage the Personal Workstation Bridge background daemon |
+| **`ospec mcp`** | `ospec mcp` (or `pnpm mcp:stdio` in repo) | Start zero-config auto-reconnecting Stdio MCP proxy |
 
 ---
 
-## 3. 4-Layer Progressive Knowledge Base & Cross-Workflow Migration (`ospec kb`)
+## 2. Built-in Zero-Dependency MCP Server (`POST /mcp` & `ospec mcp`) — All 28 Tools
 
-```bash
-# 1. Bootstrap 4-layer KB for a zero-KB existing repo or new project (auto-detects stack, test commands & code areas -> 100% coverage):
-ospec kb init [--force] [--no-scan] [--path <dir>] [--json]
+Protocol version: `2024-11-05` (JSON-RPC 2.0 over Streamable HTTP `POST /mcp` and Stdio `ospec mcp`, with automatic financial field scrubbing on all external responses).
 
-# 2. Non-destructive migration from 10 external workflows (CLAUDE.md / AGENTS.md / Cursor .mdc / GEMINI.md / Copilot / Windsurf / OpenSpec / Spec-Kit / ADR / OSpec 2.x):
-ospec kb migrate                                    # Dry-run preview (writes nothing)
-ospec kb migrate --apply [--source cursor,openspec] # Convert & preserve originals + build L1 index
+### 1. Project Handshake, Dual-Track Planning & Wave Radar (6 Tools)
+- `project_bind_or_create` (`tasks:plan`) — Idempotently create or bind a project by normalized Git remote or local path.
+- `stage_create` (`tasks:plan`) — Create a delivery stage and gate title.
+- `task_create_plan` (`tasks:plan`) — Atomically create `L1 → L2 → L3` task trees and DAG edges from `specMarkdown` or symbolic `key/parentKey/dependsOnKeys`.
+- `workflow_change` (`tasks:plan`) — Create a lightweight `Change` proposal + atomic L3 task with `affects` and verification commands.
+- `wave_plan` (`tasks:read`) — Compute parallel DAG waves, critical path (CPM), speedup ratio, and ready leaf tasks.
+- `collision_radar` (`tasks:read`) — Detect overlapping `fileRefs` / modified files across active tasks and unmerged branches.
 
-# 3. Inspect 4-layer docs, audit coverage & L0 <=150-line budget, or rebuild L1 catalog/index:
-ospec kb list [--json]
-ospec kb audit [--json]
-ospec kb index [--json]
+### 2. Progressive Context & Knowledge Proposals (6 Tools)
+- `project_list` (`tasks:read`) — List accessible projects with financial fields stripped.
+- `project_brief` (`tasks:read`) — Fetch concise L1 project brief (stages, repos, active risks, KB TOC, top claimable tasks).
+- `knowledge_search` (`kb:read`) — Keyword search across global and project knowledge titles/summaries.
+- `knowledge_locate` (`kb:read`) — ReDoS-safe DP-glob `path`, `feature`, and keyword `q` section locator returning `#Lstart-Lend` URIs.
+- `knowledge_get` (`kb:read`) — Read a specific knowledge doc or exact `lineStart..lineEnd` slice.
+- `doc_propose` (`kb:propose`) — Submit a draft doc to `pending_review` (bound strictly to `token.actorId`; project-scoped PATs cannot target global scope).
 
-# 4. Progressive #Lstart-Lend slice retrieval & Docs Obligations check (~90%+ token savings):
-ospec kb locate --file src/core/physics.ts [--limit 5] [--json]
-ospec kb locate --q "idempotent state machine" [--include-archives]
+### 3. Exclusive Task Leases, Gate Rework & Independent Evaluation (9 Tools)
+- `task_list` (`tasks:read`) — Query tasks; `claimableOnly: true` returns dependency-ready tasks **including rejected-gate (`rejected`) and `rework` tasks ready for agent rework**.
+- `task_claim` (`tasks:execute`) — Atomically acquire an exclusive task lease (protected by partial unique index `idx_task_runs_active_task`; binds `t3ThreadId`, `t3ThreadLink`, `branchName`, `worktreePath`).
+- `task_claim_next` (`tasks:execute`) — Automatically claim the highest-priority (`P0 > P1 > P2`) ready leaf task and return its enriched `TaskPacket`.
+- `task_get_packet` (`tasks:read`) — Fetch self-contained `TaskPacket` (acceptance criteria, WBS lineage, `allowedPaths`/`forbiddenPaths`, repo hygiene contract, required commands, and team memory hits).
+- `task_heartbeat` (`tasks:execute`) — Extend lease TTL via constant-time token check and report progress, branch/worktree, disk usage, and token deltas.
+- `task_submit` (`tasks:execute`) — Submit PR/deliverable, changed files, and real command evidence; moves task to `in_review` and **automatically reopens any rejected review gate back to `pending`**.
+- `task_release` (`tasks:execute`) — Release active lease and return task to `todo`.
+- `task_report_blocker` (`tasks:execute`) — Mark task `blocked` and auto-log a linked project risk.
+- `task_evaluate` (`tasks:read`) — Run Layer-0 deterministic evaluation (contract, L0 rules, L2 `Docs Obligations`, repo hygiene) or `cross_model` blind review.
 
-# 5. Read/write individual living docs or propose to shared team KB:
-ospec kb read <rules|architecture|decisions|modules/xxx>
-ospec kb write <name-or-path> (--content "..." | --file <md>)
-ospec kb promote [name] --title "<ProposalTitle>" [--file <md>] [--category "<Category>"]   # alias: propose
-```
+### 4. Zero-Persistence Ephemeral Secret Input (1 Tool)
+- `request_secret` — Opens a RAM-only, burn-on-read secret modal on authorized project members' screens (`delivery: "secretRef"` or 60s auto-shredded `0600` temp `"file"`; project-scoped PATs must pass their authorized `projectId`).
 
----
-
-## 4. Dual-Track Planning (`Change × Goal`), `L1 → L2 → L3` WBS & L3 Archive (`ospec plan`)
-
-```bash
-# 1. Quick Change (creates task + .ospec/changes/<slug>/proposal.md + attaches L2 Docs Obligations):
-ospec plan change "<Title>" [--affects src/a.ts,src/b.ts] [--verify "npm test"] [--priority P0|P1|P2] [--json]
-
-# 2. Full Goal: compile structured Spec Markdown into stages, L1-L3 tasks, DAG edges & manual gates:
-ospec plan spec docs/spec.md --preview
-ospec plan spec docs/spec.md
-ospec plan waves [--json]
-
-# 3. Batch-create atomic L1-L3 tree from symbolic JSON (key / parentKey / dependsOnKeys):
-ospec plan batch plan-tree.json [--json]
-
-# 4. Create single stage / task or attach deliverable artifacts (supports positional or --name/--title):
-ospec plan stage "1. Architecture & API Contract" --gate "Contract Freeze Gate"
-ospec plan task "Idempotent Order FSM" --stage <stageId> [--level 1|2|3] [--parent <id>] [--depends <id>] [--days 1.5] [--priority P0] [--files src/order/fsm.ts] [--manual-gate]
-ospec plan artifacts <taskCodeOrId> --files src/order/fsm.ts,tests/fsm.test.ts [--status in_review] [--summary "..."]
-
-# 5. Explicit closeout archive to sleeping L3 .ospec/records/*.md + L1 index rebuild:
-ospec plan archive [--track goal|change] [--title "<Milestone>"] [--summary "<Summary>"] [--json]
-```
+### 5. Team Backend Semantic & Bi-Temporal Memory Hub (6 Tools)
+- `ospec_memory_search` (`kb:read`) — Hybrid `SQLite FTS5 BM25 + Local 3-Tier Vectors + 2-Hop Dependency/Pitfall Graph Co-Activation + MMR Packing` within `maxTokens`.
+- `ospec_memory_record_lesson` (`kb:propose`) — Persist `l0_rule`, `bug_fix`, `review_lesson`, `decision`, or `episodic_task` to the centralized Team Memory Hub (auto `REINFORCE` & bi-temporal `SUPERSEDE`, zero `.md` repo pollution).
+- `ospec_memory_distill_task` (`kb:propose`) — Distill error logs and review rejections into reusable team guardrails.
+- `ospec_memory_time_travel` (`kb:read`) — Query rules and superseded history active at any historical `asOfMs` timestamp.
+- `ospec_memory_sync_workspace` (`kb:propose` / `tasks:execute`) — Incremental local Merkle sync or remote pushed `files: [{ path, content }]` symbol indexing (also available at `POST /api/projects/:id/memory-sync`).
+- `ospec_memory_health` (`kb:read`) — Inspect active/superseded memory counts, content-addressed vector cache hits, and graph edge stats.
 
 ---
 
-## 5. Task Execution, Collision Radar, Decoupled Evaluator & `@-handoff` (`ospec work`)
+## 3. MCP Resources, Prompts & PAT Scopes
 
-> Active leases claimed via `claim` or `next` are cached locally in `~/.ospec/active-runs.json` (never polluting Git), so `<runId>` and `--lease` can be omitted on `heartbeat`, `done`, `release`, and `block`!
-
-```bash
-ospec work list [--claimable] [--status todo] [--json]
-ospec work next [--client claude-code] [--branch feat/task-01] [--json]
-ospec work claim <taskCodeOrId> [--client codex] [--json]
-ospec work packet <taskCodeOrId> [--json]
-ospec work radar [--json]
-
-ospec work heartbeat [--pct 60] [--note "Core FSM complete, running tests"]
-ospec work release [--reason "Releasing back to open pool"]
-ospec work block --reason "Sandbox cert expired" [--severity high|medium|low]
-ospec work done [--cmd "npx tsc --noEmit && npm test"] [--files a.ts,b.ts] [--summary "Tests & L2 docs updated"]
-
-ospec work evaluate <taskCodeOrId> [--cross] [--runner claude|codex|agy] [--json]
-ospec work handoff <taskCodeOrId> [--out .ospec/handoff.md] [--json]
-```
-
----
-
-## 6. Zero-Env Hybrid MCP Server (`ospec mcp` · Full Ospec 4.0 Tool Suite)
-
-Configure `{"command": "ospec", "args": ["mcp"]}` once in any MCP-capable harness (auto-discovers `~/.ospec/credentials.json` with zero env vars) to unlock local passthrough tools (`ospec_status`, `ospec_connect`, `ospec_kb_list`, `ospec_kb_read`, `ospec_kb_write`, `ospec_kb_locate`, `ospec_usage_sync`) plus all **22 Ospec 4.0 Workbench tools** (including `knowledge_bootstrap`, `knowledge_migrate`, `knowledge_audit`, `workflow_quick_change`, `workflow_archive_closeout`, `task_evaluate`, and `collision_radar`).
-
----
-
-## 7. Global Skill Sync (`ospec skill`) & High-Scale Web UI Controls
-
-```bash
-ospec skill install --all       # Sync ospec, ospec-change, ospec-goal & ospec-workbench across Codex, Claude Code, Antigravity & Cursor
-ospec skill status --all        # Read-only sync check across all 4 harnesses (16/16 skills)
-```
-
-- **2D Infinite Canvas DAG**: Left-click drag anywhere to pan, scroll wheel to zoom around cursor, toggle *Focus Unfinished*, or enter *Fullscreen (`Esc`)*.
-- **High-Scale Bounded Viewport Views**: Toggle *Hide Done* & *Compact Density*; Kanban columns scroll independently inside the viewport (capping historical Done cards to the 8 newest by default); WBS Tree auto-collapses `100% Done` stages; Gates lazy-mount historical diffs on expand.
+- **Resources**: `rd://workspace/brief`, `rd://project/{projectId}/brief`, `rd://task/{taskId}/packet`, `rd://kb/{docId}`
+- **Prompts**: `rd-next`, `rd-start`, `rd-submit`
+- **PAT Scopes (`rd_pat_...`)**: `tasks:read`, `tasks:plan`, `tasks:execute`, `kb:read`, `kb:propose`, `repos:read` (write scopes `tasks:plan`, `tasks:execute`, and `kb:propose` cannot be minted for `viewer`/`disabled` users and are dynamically stripped immediately upon role demotion).

@@ -1,0 +1,26 @@
+{
+  "title_suffix": "Ospec 4.1 Team Backend Semantic & Bi-Temporal Memory Hub (Zero .md Repo Pollution), 28-Tool MCP Control Plane, Multi-Role RBAC & Operational Hardening",
+  "summary": "Ospec 4.1.0 introduces the centralized Team Backend Semantic Vector & Bi-Temporal Memory Hub (`SQLite FTS5 BM25 + Local 3-Tier Content-Addressed Embeddings + Double-Centered RaBitQ + 2-Hop Dependency/Pitfall Graph Co-Activation + Bi-Temporal REINFORCE/SUPERSEDE`) so teams and solo builders can share evolving architectural guardrails, root-cause fixes, and code symbol graphs in real time with zero `.md` repository pollution. It expands the built-in zero-dependency MCP server to 28 tools, hardens multi-role Team RBAC, Personal Workstation Bridge isolation, unborn 0-commit Git safety, cross-directory CLI session self-healing, rejected-gate rework auto-loops, and refreshes the complete bilingual documentation suite.",
+  "compareUrl": "https://github.com/clawplays/ospec/compare/4.0.0...4.1.0",
+  "new": [
+    "Team Backend Centralized Semantic & Bi-Temporal Memory Hub (`server/services/memory/*` + `memory-worker.mjs`): combines SQLite FTS5 BM25, 18-language local content-addressed vector embeddings with double-centered RaBitQ quantization, 2-hop dependency/pitfall graph co-activation, MMR token-budget packing, and bi-temporal `REINFORCE` / `SUPERSEDE` evolution—keeping clean business Git repositories 100% `.md`-free by default while sharing lessons across all teammates and AI Agents in milliseconds.",
+    "6 New Team Memory MCP Tools (28 Built-in Workbench MCP Tools Total): `ospec_memory_search`, `ospec_memory_record_lesson`, `ospec_memory_distill_task`, `ospec_memory_time_travel`, `ospec_memory_sync_workspace`, and `ospec_memory_health`, plus PAT-accessible `POST /api/projects/:id/memory-sync` for pushing changed source symbols remotely without a server Git clone.",
+    "Closed-Loop Gate Rejection & Rework Recovery: tasks with `rejected` manual review gates or `rework` Layer-0 evaluation verdicts immediately unlock for AI Agent re-claiming, and resubmitting (`task_submit`) automatically reopens rejected gates back to `pending`.",
+    "Visual Personal Access Token (PAT) Management Panel in Settings → Members & Access for minting, one-time copying, and revoking scoped `rd_pat_...` tokens with instant active-lease release.",
+    "Standalone Native Cloud Relay Pairing in Electron Desktop (`desktop/main.cjs`): built-in native `fetch` pairing fallback connects directly to team servers with zero dependency on external CLI installations."
+  ],
+  "improved": [
+    "Strict Multi-Role Team RBAC & Instant Offboarding: blocks shared initial `teamPassword` from logging into accounts with personal passwords set, blocks `maintainer` from modifying `owner` accounts, allows `member` self-service password updates while preventing rate/quota tampering, and immediately evicts active web/mobile sessions, Workstation Bridges, and write-scoped PATs upon account disable, deletion, or `viewer` demotion.",
+    "Strict Per-Member Personal Workstation Bridge Isolation (`strictActorIsolation`): prevents remote teammates from falling back to another member's workstation bridge or host `.ospec/` files, blocks cross-member `bridgeId` hijacking (`403 BRIDGE_ID_CONFLICT`), enforces `allowRunner` before `runner.spawn`, and enforces `WORKBENCH_WORKSPACES_ROOT` realpath sandbox boundaries.",
+    "Cross-Directory CLI Session Self-Healing (`cli_session_cwd`): tracks exact CLI session working directories on `project_threads` and automatically rebuilds full context + team memory when a worktree merges/cleans, `local_path` rebinds, or `--resume` encounters an invalidated session.",
+    "Immediate Semantic Indexing on Knowledge Docs: creating global/project docs, promoting project docs to global scope, or approving AI knowledge proposals indexes chunks into FTS5 and semantic memory immediately."
+  ],
+  "fixed": [
+    "Unborn (`0`-Commit) Git Repository Data-Loss Prevention (`GIT_UNBORN_HEAD`): protects newly `git init`ed repositories without an initial commit from destructive `rmSync` file deletion on single-file revert, merges `--cached` staged + working-tree diffs, and cleans the Git index on checkpoint restore.",
+    "Fixed React Rules-of-Hooks crash in `EphemeralSecretModal` when live `request_secret` prompts arrive, scoped secret prompts strictly to write-authorized project members, fixed primary split-dialog pane async race conditions, and auto-redirected expired `401` sessions to Team Login.",
+    "Enforced active managed preview ports on remote `preview-proxy` requests to block arbitrary localhost SSRF while preserving solo local port previewing, and hardened Electron IPC handlers with strict `isTrustedIpcSender` origin verification."
+  ],
+  "docs": [
+    "Comprehensively updated `README.md`, `docs/README.zh-CN.md`, `desktop/README.md`, `mobile/README.md`, `.env.example`, `docker-compose.yml`, built-in `ospec-workbench` / `rd-workbench` skills, and full bilingual `docs/` guides (`installation`, `legacy-migration`, `deployment`, `usage`, `prompt-guide`) for Ospec 4.1 with real product screenshots."
+  ]
+}

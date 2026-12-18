@@ -1,68 +1,80 @@
-# 安装说明（Ospec 4.0 桌面端 · 网页端 · 手机 App）
+# 全平台安装与源码构建指南（macOS / Windows / Linux / 桌面端 / iOS & Android）
 
-安装 Ospec 4.0 时，请使用官方 CLI 包 `@clawplays/ospec-cli`（命令为 `ospec`）。安装包内已直接集成预编译好的 **Ospec 4.0 协同工作台与桌面壳**（`dist/workbench-app/`），无需下载源码或二次构建即可直接启动。
-
-## 环境要求
-
-- **Ospec CLI 基础命令**：Node.js `>= 18`，npm `>= 8`
-- **Ospec 4.0 桌面客户端 / Web 协同工作台（`ospec desktop` / `ospec server start`）**：Node.js `>= 22.5`（使用 Node 原生 `node:sqlite`，零外部数据库与编译依赖）
-- **全操作系统原生适配**：
-  - **macOS（Apple Silicon `arm64` / Intel `x64`）**：自动识别并注入 Homebrew、MacPorts、`nvm`、`fnm`、`volta`、`asdf`、`mise`、`pnpm`、`yarn`、`bun`、`cargo` 全局二进制 `PATH`；自动识别 `scutil --proxy` 系统代理与 `/private/var` Worktree 软链；网页 2D 无限画布原生支持 MacBook 触控板双指平移、捏合缩放及 `⌘K` / `⌘+Enter` 快捷键。
-  - **Linux（Ubuntu / Debian / CentOS / Alpine / Headless SSH）与 FreeBSD**：后台常驻进程采用零文件描述符继承分离（`stdio: 'ignore'` + `OSPEC_DAEMON_LOG_FILE`），SSH 远程执行 `ospec server start` 或 `ospec bridge start` 立即退出绝不挂起会话；自动探测 Linuxbrew、Snap、`nvm`、`volta`、`mise`、`pnpm` 与 `http_proxy` / GNOME 系统代理。
-  - **Windows（PowerShell / CMD / Git Bash）与 WSL2**：兼容 Node 20.12+/22+/24+ 安全进程拉起规范（自动处理含空格/中文用户名路径的 `.cmd` / `.exe`，绝不触发 `EINVAL`）；支持 `C:\` / `D:\` / `E:\` 多盘符可视化目录选择器、Windows 注册表系统代理探测、NTFS Junction 零拷贝依赖安全卸载，以及 `Linux (WSL2)` 环境自动识别。
-  - **跨操作系统混合团队协同**：Windows（`E:\Project\app`）、macOS（`/Users/alice/app`）与 Linux（`/home/bob/app`）成员共创同一项目时，服务端按成员独立隔离本地路径（`project_member_paths` + 本机 `~/.ospec/project-paths.json` + `~/...` 波浪号自动展开），互不覆盖、绝不跨系统串路径。
+[English](installation.md) | **简体中文** | [返回中文主文档](README.zh-CN.md)
 
 ---
 
-## 1. 安装 Ospec CLI 与全局技能
+## 一、运行环境要求
+
+- **操作系统**：macOS（Apple Silicon M1–M4 & Intel）、Windows 10/11（PowerShell / Git Bash / WSL2）、Linux（Ubuntu / Debian / Arch / RHEL）、Apple iOS / iPadOS、Android。
+- **Node.js 版本**：
+  - 执行 `ospec` CLI 子命令：Node.js `>= 18`
+  - 运行工作台服务端（`ospec server start` 或 `pnpm start`）：Node.js `>= 22.5`（直接复用 Node 原生内置 `node:sqlite`，零 C++ 原生编译报错）
+  - **独立打包 Electron 桌面客户端**：自带 Node 运行时回退（`ELECTRON_RUN_AS_NODE=1`），普通用户电脑即使未安装 Node.js 22.5+ 也可直接双击运行本地工作台。
+- **Git**：`>= 2.25`（用于零拷贝 `git worktree` 并发隔离、Diff 审查与无损 `ospec-checkpoint/*` 安全快照）。
+- **本地 AI CLI（按需任选其一或多个，均无需填 API Key）**：
+  - T3 Code / Claude Code（`claude`） / OpenAI Codex（`codex`） / Antigravity（`agy`） / Gemini CLI（`gemini`） / Cursor Agent / OpenCode / Aider / Qwen Code / Kimi Code / Block Goose。
+
+---
+
+## 二、标准快速安装（npm / pnpm 全局安装）
 
 ```bash
+# 1. 全局安装 Ospec 4.1 CLI 与工作台
 npm install -g @clawplays/ospec-cli
+
+# 2. 一键将 Ospec 协同技能安装到本机已有的全部 AI 工具（T3 / Claude / Codex / Agy / Cursor）
 ospec skill install --all
+ospec skill status --all
+
+# 3. 启动桌面客户端或本地 Web 服务
+ospec desktop          # 优先唤起 Electron 客户端，未安装则唤起无边框 Chrome/Edge/Brave 应用窗口
+# 或
+ospec server start     # 后台守护启动 http://127.0.0.1:3456
 ```
-
-安装后验证：
-
-```bash
-ospec --version
-ospec --help
-```
-
-`npm install -g @clawplays/ospec-cli` 安装时会自动尽力同步，也可随时手动执行 `ospec skill install --all` 将四套受管技能（`ospec`、`ospec-change`、`ospec-goal`、`ospec-workbench`）一键安装到本机以下 AI 客户端目录：
-- **Codex**：`~/.codex/skills/ospec-workbench`
-- **Claude Code**：`~/.claude/skills/ospec-workbench`
-- **Antigravity / Gemini CLI**：`~/.gemini/config/skills/ospec-workbench`
-- **Cursor**：`~/.cursor/skills/ospec-workbench`
 
 ---
 
-## 2. 启动 Ospec 4.0 桌面客户端或后台 Web 工作台
+## 三、从源码开发与打包全平台客户端
 
-无需克隆源码或运行构建，安装 `@clawplays/ospec-cli` 后在任意目录即可一键启动：
-
+### 1. 克隆并启动 Web + Hono 协同工作台（开发态与生产态）
 ```bash
-ospec desktop               # 启动 Ospec 4.0 原生桌面客户端（支持 Windows / macOS / Linux）
-ospec server start          # 或启动后台 Web/中转工作台（默认 http://127.0.0.1:3456，数据持久化于 ~/.ospec/data/workbench.db）
-ospec server status         # 查看运行 PID、端口、数据文件与日志路径
-ospec server stop           # 停止后台服务
+pnpm install
+
+# 开发态热更新（同时启动 Hono 后端 API 与 Vite 前端）
+pnpm dev
+
+# 类型检查与全量自动化测试（17 套测试集 / 163+ 用例）
+pnpm typecheck
+pnpm test
+
+# 构建自包含生产发行包（前端 dist/ + server.mjs + mcp-stdio.mjs + memory-worker.mjs）
+pnpm build:release
 ```
 
-- **Apple iOS / iPadOS 与 Android 手机 App 接入**：打开电脑端「设置 (`⌘, / Ctrl+,`) → 共享与访问」，点击 **「🔑 生成 6 位单次配对码」** 或使用手机扫码，即可免暴露永久令牌一键连接并安装为全屏灵动岛安全区手机 App（亦可在 `mobile/` 目录通过 Xcode / Android Studio 编译原生 `.ipa` 与 `.apk`）。
-
-> **零 API Key 原则**：Ospec 工作台启动时会自动探测你电脑上已安装并登录的 `claude`、`codex`、`gemini` / `agy` CLI，无需在任何环境变量或网页里填写大模型 API Key。
-
----
-
-## 3. 多人局域网 / 内网协同接入
-
-当团队主机已启动 Ospec 工作台（例如 `http://192.168.1.10:3456`），团队其他成员在各自电脑安装 `@clawplays/ospec-cli` 后，只需执行一行配对命令即可绑定实名身份并落盘本机凭据（`~/.ospec/credentials.json`）：
-
+### 2. 打包原生 Electron 桌面客户端（macOS / Windows / Linux）
+详见 [desktop/README.md](../desktop/README.md)：
 ```bash
-# 开放局域网模式（若成员不存在将自动入册为协作成员）：
-ospec connect http://192.168.1.10:3456 --member "苏晚" --role "主策"
+# 先在仓库根目录构建发行包资源
+pnpm build:release
 
-# 团队已在网页开启「账号登录鉴权」模式：
-ospec connect http://192.168.1.10:3456 --member "suwan" --password "<个人密码或团队口令>"
+# 进入 desktop/ 启动或打包对应平台安装包
+cd desktop
+npm install
+npm start              # 本地开发调试桌面客户端
+npm run dist:win       # Windows (.exe NSIS 安装包 + 便携版)
+npm run dist:mac       # macOS (.dmg + .zip，支持 arm64 & x64)
+npm run dist:linux     # Linux (.AppImage + .deb + .tar.gz)
 ```
 
-若需要将 Ospec 工作台部署在云服务器 / Docker / Nginx HTTPS 域名下供远程团队共享，请参阅完整的 **[服务器部署工作台与团队 CLI / Skill 接入指南](deployment.zh-CN.md)**。
+### 3. 安装或编译手机与平板客户端（Apple iOS / iPadOS · Android）
+详见 [mobile/README.md](../mobile/README.md)：
+- **10 秒免编译 PWA 安装（推荐）**：打开工作台 **设置（`⌘/Ctrl+,`）→ 共享与访问**，开启局域网访问（或访问团队 HTTPS 域名），手机扫码并输入 **6 位单次配对 PIN 码**；iOS Safari 点「分享 → 添加到主屏幕」，Android 点「安装应用」，即可获得适配灵动岛与手势安全区的 `100dvh` 原生级全屏 App。
+- **Capacitor 原生 `.ipa` / `.apk` 构建**：
+  ```bash
+  pnpm build
+  cd mobile
+  npm install
+  npm run ios:init && npm run sync && npm run ios:open         # macOS + Xcode 导出 .ipa / TestFlight
+  npm run android:init && npm run sync && npm run android:open # Android Studio 编译 .apk
+  ```

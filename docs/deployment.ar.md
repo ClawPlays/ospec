@@ -2,7 +2,7 @@
 
 [English](deployment.md) | [中文](deployment.zh-CN.md) | [日本語](deployment.ja.md) | **العربية**
 
-تأتي منصة Ospec 4.0 Web Workbench مجمعة مسبقاً بدون تبعيات (`dist/workbench-app/server.mjs`)، **ولا تتطلب بطاقة GPU أو أي مفاتيح API للنماذج على الخادم**.
+تأتي منصة Ospec 4.1 Web Workbench مجمعة مسبقاً بدون تبعيات (`dist/workbench-app/server.mjs`)، **ولا تتطلب بطاقة GPU أو أي مفاتيح API للنماذج على الخادم**.
 
 ---
 

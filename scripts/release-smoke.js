@@ -173,8 +173,8 @@ async function main() {
     }
 
     const desktopStatus = runJson('node', [cliPath, 'desktop', 'status', '--json']);
-    if (desktopStatus.version !== '4.0.0') {
-      throw new Error(`Expected ospec desktop status version=4.0.0, got ${desktopStatus.version}`);
+    if (desktopStatus.version !== '4.1.0') {
+      throw new Error(`Expected ospec desktop status version=4.1.0, got ${desktopStatus.version}`);
     }
 
     // 4. Multi-harness global skill install, check & status (--all + explicit dir)
@@ -230,7 +230,7 @@ async function main() {
       '--tech-stack',
       'node,typescript',
     ]);
-    assertContains(output, 'Ospec 4.0 project initialized', 'init output');
+    assertContains(output, 'Ospec 4.1 project initialized', 'init output');
     if (!(await pathExists(path.join(projectDir, '.ospec', 'project.json')))) {
       throw new Error('Expected .ospec/project.json after ospec init');
     }
@@ -329,7 +329,7 @@ async function main() {
       startedPort = null;
     }
 
-    console.log('[release:smoke] all pure Ospec 4.0 smoke checks passed!');
+    console.log('[release:smoke] all pure Ospec 4.1 smoke checks passed!');
   } finally {
     if (startedPort !== null) {
       try {

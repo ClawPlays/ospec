@@ -14,7 +14,7 @@
 
 ## Comparison with Existing Approaches
 
-| Dimension | Doc-Only Spec Tools | Single-Pane / Kanban Tools | **Ospec 4.0 (Desktop + Mobile App + 4-Layer KB + Multi-Thread IDE)** |
+| Dimension | Doc-Only Spec Tools | Single-Pane / Kanban Tools | **Ospec 4.1 (Desktop + Mobile App + 4-Layer KB + Multi-Thread IDE)** |
 | :--- | :--- | :--- | :--- |
 | **KB Scaling (500+ Docs)** | Full-file reads bloat context | No structured living KB | **L0–L3 `#Lstart-Lend` slice retrieval (~90%+ token savings) + `Docs Obligations`** |
 | **Zero-KB & Workflow Migration** | Manual authoring from scratch | None | **`ospec kb init` (1s code scan → 100% coverage) + `ospec kb migrate` (10 workflows)** |

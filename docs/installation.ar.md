@@ -5,7 +5,7 @@
 ## المتطلبات
 
 - **أداة CLI الأساسية**: Node.js `>= 18.0.0`
-- **عميل سطح المكتب ومنصة الويب Ospec 4.0 (`ospec desktop` / `ospec server`)**: Node.js `>= 22.5.0` (تعتمد على `node:sqlite` المدمج بدون تجميع إضافي)
+- **عميل سطح المكتب ومنصة الويب Ospec 4.1 (`ospec desktop` / `ospec server`)**: Node.js `>= 22.5.0` (تعتمد على `node:sqlite` المدمج بدون تجميع إضافي)
 - الأنظمة المدعومة: **macOS** و **Windows** و **Linux** وتطبيق **Apple iOS / Android**
 
 ## التثبيت العالمي

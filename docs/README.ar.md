@@ -1,9 +1,9 @@
 <div dir="rtl">
 
-<h1><a href="https://ospec.ai/" target="_blank" rel="noopener noreferrer">Ospec 4.0</a></h1>
+<h1><a href="https://ospec.ai/" target="_blank" rel="noopener noreferrer">Ospec 4.1</a></h1>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@clawplays/ospec-cli"><img src="https://img.shields.io/badge/version-v4.0.0-CB3837?style=for-the-badge&logo=npm&label=ospec" alt="Ospec v4.0.0"></a>
+  <a href="https://www.npmjs.com/package/@clawplays/ospec-cli"><img src="https://img.shields.io/badge/version-v4.1.0-CB3837?style=for-the-badge&logo=npm&label=ospec" alt="Ospec v4.1.0"></a>
   <a href="https://www.npmjs.com/package/@clawplays/ospec-cli"><img src="https://img.shields.io/npm/dm/%40clawplays%2Fospec-cli?style=for-the-badge&logo=npm&label=downloads&cacheSeconds=300" alt="npm downloads"></a>
   <a href="https://github.com/clawplays/ospec/stargazers"><img src="https://img.shields.io/github/stars/clawplays/ospec?style=for-the-badge&logo=github" alt="GitHub stars"></a>
   <a href="../LICENSE"><img src="https://img.shields.io/github/license/clawplays/ospec?style=for-the-badge&color=green" alt="License"></a>
@@ -38,11 +38,11 @@
 
 ---
 
-## ما هو Ospec 4.0؟
+## ما هو Ospec 4.1؟
 
-**Ospec 4.0** (`@clawplays/ospec-cli`) هو **منصة هندسة برمجيات محلية أولاً بالذكاء الاصطناعي، وواجهة سطر أوامر (CLI)، وتطبيق سطح مكتب، ورفيق للهاتف** دون الحاجة إلى مفاتيح API للنماذج، مصممة للمطور الفردي والفرق متعددة الأنظمة.
+**Ospec 4.1** (`@clawplays/ospec-cli`) هو **منصة هندسة برمجيات محلية أولاً بالذكاء الاصطناعي، وواجهة سطر أوامر (CLI)، وتطبيق سطح مكتب، ورفيق للهاتف** دون الحاجة إلى مفاتيح API للنماذج، مصممة للمطور الفردي والفرق متعددة الأنظمة.
 
-يُعيد Ospec 4.0 استخدام أدوات الـ CLI المثبتة والمسجّلة على جهازك مباشرةً (`Claude Code` و `OpenAI Codex` و `Antigravity / Gemini CLI` إضافةً إلى مزودي CLI القابلين للتوسيع)، ويوفّر:
+يُعيد Ospec 4.1 استخدام أدوات الـ CLI المثبتة والمسجّلة على جهازك مباشرةً (`Claude Code` و `OpenAI Codex` و `Antigravity / Gemini CLI` إضافةً إلى مزودي CLI القابلين للتوسيع)، ويوفّر:
 
 - **مساحة عمل متكيفة متعددة العروض**:
   - **شريط جانبي قابل للطي (`⌘/Ctrl+B`)**: إدراج المشاريع في ثانية واحدة بالسحب والإفلات أو منتقي المجلدات الأصلي (`⌘/Ctrl+Shift+O`)، وتجميع المشاريع النشطة، وشجرة **محادثات متعددة متداخلة** لكل مشروع مع مؤشرات الحالة والرسائل غير المقروءة.
@@ -60,7 +60,7 @@
 <div dir="ltr">
 
 ```bash
-# 1. تثبيت Ospec 4.0 عالمياً
+# 1. تثبيت Ospec 4.1 عالمياً
 npm install -g @clawplays/ospec-cli
 
 # 2. مزامنة المهارتين المدارتين (ospec و ospec-workbench) مع Claude Code و Codex و Antigravity و Cursor
@@ -77,7 +77,7 @@ ospec server start
 
 ---
 
-## القدرات الأساسية في Ospec 4.0
+## القدرات الأساسية في Ospec 4.1
 
 - **استوديو محادثات AI متعدد وشبكة تقسيم من 2 إلى 6 نوافذ**: محادثات متزامنة لكل مشروع داخل **Git Worktree بدون نسخ مكرر** (أو في النسخة المحلية مع نقطة استعادة تلقائية)، وعرض حتى 6 محادثات جنباً إلى جنب، وبث بطاقات التفكير والأدوات بصيغة JSONL (لـ Claude و Codex و Antigravity/Gemini و OpenCode)، واستمرارية الجلسات الأصلية (`--resume` / `--fork`)، والتراجع أو التفريع من أي رسالة، و**التوجيه أثناء التشغيل** (إيقاف مع حفظ لقطة الفرع ثم الاستئناف على نفس الفرع)، وقوائم `@file` و `/`، ومرفقات حتى 6 ملفات (صور/كود/PDF/DOCX/XLSX)، والإملاء الصوتي، و5 أدوار AI قابلة للتعديل.
 - **محركات محلية بدون مفاتيح API ومزودو CLI وإحصاءات الحصص الحية**: المحركات الأساسية (`Claude Code`، `OpenAI Codex`، `Antigravity / Gemini CLI`) + مزودون قابلون للإضافة (`OpenCode`، `Aider`، `Qwen Code`، `Kimi Code CLI`، `Block Goose`، `Cursor Agent` وإضافات مخصصة في `~/.ospec/agent-plugins.json`)، ومزامنة تلقائية للنماذج ومنتقي ثلاثي الأعمدة (المفضلة `Ctrl+1..9`)، ومراقبة الاستهلاك والحصص من السجلات المحلية فقط (حدود Codex الدقيقة + ملخصات 5h/24h/7d لـ Claude و `agy`)، وتكامل اختياري لـ Google Flow عبر Chrome CDP MCP.
@@ -119,7 +119,7 @@ ospec connect https://ospec.your-company.com --member "<username>" --password "<
 | :--- | :--- |
 | تشغيل تطبيق سطح المكتب (محلي / سحابي) | `ospec desktop [start\|status\|config]` (`--cloud <url>`) |
 | تشغيل / حالة / إيقاف / سجلات الخادم المحلي | `ospec server start\|status\|stop\|logs` |
-| تهيئة مشروع Ospec 4.0 جديد | `ospec init [dir] --name "<name>" --industry <game\|saas\|erp\|miniapp>` |
+| تهيئة مشروع Ospec 4.1 جديد | `ospec init [dir] --name "<name>" --industry <game\|saas\|erp\|miniapp>` |
 | الربط بالمنصة والمستودع الحالي (البديل `ospec bind`) | `ospec connect [url] [--member <user> --password <pass>]` |
 | استنساخ مستودع Git (مع كشف الوكيل تلقائياً) وربطه | `ospec clone <git-url> [dir] [--branch <branch>]` |
 | فحص حالة الربط وتغطية قاعدة المعرفة والجسر | `ospec status [--json]` |

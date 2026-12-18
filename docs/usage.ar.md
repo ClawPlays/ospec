@@ -1,4 +1,4 @@
-# دليل الاستخدام (Ospec 4.0)
+# دليل الاستخدام (Ospec 4.1)
 
 [English](usage.md) | [中文](usage.zh-CN.md) | [日本語](usage.ja.md) | **العربية**
 
